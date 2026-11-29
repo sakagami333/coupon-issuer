@@ -421,13 +421,10 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
   <h2>発行済み一覧・確認状況</h2>
   <div class="toolbar">
     <select id="lStatus">
-      <option value="active">取り下げを除く</option>
-      <option value="wait">確認待ち・差し戻し</option>
+      <option value="active">すべて（取り下げを除く）</option>
+      <option value="wait">確認待ち（差し戻し・削除待ちを含む）</option>
       <option value="done">確定</option>
-      <option value="notexp">確定（未抽出）</option>
-      <option value="del">削除確認待ち</option>
       <option value="gone">取り下げ</option>
-      <option value="all">すべて</option>
     </select>
     <select id="lExam"><option value="">すべての検定</option></select>
     <input type="search" id="lSearch" placeholder="コード・組織名・メモなどで検索">
@@ -484,7 +481,6 @@ const DEFAULT_SETTINGS = {
   branch: "main",
   dir: "coupons",
   config: "coupons/config.json",
-  exportBranch: "coupon-exports",   // 抽出の記録を置くブランチ（main とは別。ブランチ保護をかけない）
 };
 
 // config.json が無いときの選択肢
@@ -620,15 +616,6 @@ class GitHub {
   putFile(p, text, branch, message) { return this.call("PUT", `${this.repo}/contents/${this.path(p)}`, { message, content: b64encode(text), branch }); }
   deleteFile(p, sha, branch, message) { return this.call("DELETE", `${this.repo}/contents/${this.path(p)}`, { message, sha, branch }); }
   tree(branch) { return this.call("GET", `${this.repo}/git/trees/${this.path(branch)}?recursive=1`); }
-  async treeOrNull(branch) {
-    const t = await this.call("GET", `${this.repo}/git/trees/${this.path(branch)}?recursive=1`, null, [404, 409]);
-    return t && Array.isArray(t.tree) ? t : null;
-  }
-  async ensureBranch(name) {   // なければ main から作る
-    const r = await this.call("GET", `${this.repo}/git/ref/heads/${this.path(name)}`, null, [404]);
-    if (r && r.object) return;
-    await this.createBranch(name, await this.headSha(this.s.branch));
-  }
   updateFile(p, text, branch, message, sha) {
     return this.call("PUT", `${this.repo}/contents/${this.path(p)}`, { message, content: b64encode(text), branch, ...(sha ? { sha } : {}) });
   }
@@ -702,7 +689,7 @@ function reviewState(pr, reviews) {
 }
 
 /* ---------- 一覧の読み込み ---------- */
-/* ---------- 検定ごとのまとまりと、抽出の記録 ---------- */
+/* ---------- 検定ごとのまとまり ---------- */
 const UNASSIGNED = "_unassigned";
 // クーポンがどの検定に属するか（記録の exam_id → 保存フォルダ → 検定なし）
 function examIdOf(r) {
@@ -723,46 +710,6 @@ function examName(id) {
   const e = (cfg.exams || []).find(x => x.id === id);
   return e ? (e.round ? examShort(e) : (e.name || id)) : id;
 }
-let exportLogs = {};        // 検定id → { path, sha, data:{ exam_id, exports:[{at,by,mode,count,codes}] } }
-let exportedAt = new Map(); // コード → 最後に抽出した日時
-const exportPath = (id) => `${settings.dir}/_exports/${id}.json`;
-async function loadExportLogs() {
-  exportLogs = {}; exportedAt = new Map();
-  const t = await gh.treeOrNull(settings.exportBranch);
-  if (!t) return;
-  const files = t.tree.filter(f => f.type === "blob" && f.path.startsWith(`${settings.dir}/_exports/`) && f.path.endsWith(".json"));
-  await pMap(files, async (f) => {
-    const key = "coupon.blob:" + f.sha;   // 中身は sha ごとに変わらないので、ブラウザに覚えて通信を減らす
-    let data = store.get(key, null);
-    if (!data) { data = JSON.parse(await gh.blob(f.sha)); store.set(key, data); }
-    const id = f.path.split("/").pop().replace(/\.json$/, "");
-    exportLogs[id] = { path: f.path, sha: f.sha, data };
-    for (const ex of data.exports || []) for (const c of ex.codes || []) {
-      if (!exportedAt.has(c) || exportedAt.get(c) < ex.at) exportedAt.set(c, ex.at);
-    }
-  });
-}
-// 抽出した記録を、検定ごとのファイルに追記する（main とは別のブランチなので PR は不要）
-async function recordExport(examId, codes, mode) {
-  await gh.ensureBranch(settings.exportBranch);
-  const path = exportPath(examId);
-  for (let attempt = 1; ; attempt++) {
-    const cur = await gh.readFile(path, settings.exportBranch);
-    const data = cur ? JSON.parse(cur.text) : { exam_id: examId, exam_name: examName(examId), exports: [] };
-    data.exports.push({ at: nowIso(), by: me.label, mode, count: codes.length, codes });
-    try {
-      await gh.updateFile(path, JSON.stringify(data, null, 2) + "\n", settings.exportBranch,
-        `抽出記録: ${examName(examId)} ${codes.length}件 by ${me.label}`, cur && cur.sha);
-      exportLogs[examId] = { path, sha: null, data };
-      break;
-    } catch (e) {
-      if ((e.status === 409 || e.status === 422) && attempt < 5) { await sleep(300 * attempt); continue; }
-      throw e;
-    }
-  }
-  for (const c of codes) exportedAt.set(c, nowIso());
-}
-
 async function loadRecords() {
   const [tree, open, closed] = await Promise.all([gh.tree(settings.branch), gh.pulls("open"), gh.pulls("closed", 1)]);
   if (tree.truncated) console.warn("tree truncated");
@@ -777,7 +724,6 @@ async function loadRecords() {
     return { ...rec, _path: f.path, _sha: f.sha, _folder: f.path.split("/").slice(-2, -1)[0], status: "done" };
   });
   const byCode = new Map(recs.map(r => [r.code, r]));
-  await loadExportLogs().catch(e => console.warn("export log", e));
   const openReviews = await pMap(open, pr => gh.reviews(pr.number), 4);
   open.forEach((pr, i) => {
     const d = parsePr(pr); if (!d) return;
@@ -1111,7 +1057,7 @@ async function mergePr(code) {
     if (!isDel) {
       const b = document.createElement("button"); b.className = "btn sm go"; b.style.marginLeft = "12px";
       b.textContent = `この ${n} 件の取り込み用CSVをダウンロード`;
-      b.onclick = () => exportAndRecord(records.filter(x => batchCodes.has(x.code)), `pr${cur.pr.number}`, "after-merge");
+      b.onclick = () => downloadImportCsv(records.filter(x => batchCodes.has(x.code)), `pr${cur.pr.number}`);
       $("lMsg").appendChild(b);
     }
   } catch (e) {
@@ -1163,7 +1109,8 @@ async function requestDelete(code) {
 }
 
 /* ---------- 一覧の表示 ---------- */
-const FILTERS = { notexp: (s, r) => s === "done" && !exportedAt.has(r.code), active: s => s !== "gone", wait: s => s === "wait" || s === "chg", done: s => s === "done", del: s => s === "del", gone: s => s === "gone", all: () => true };
+// 一覧の絞り込み。「確認待ち」は誰かの対応が必要なもの（確認待ち・差し戻し・削除待ち）をまとめる
+const FILTERS = { active: s => s !== "gone", wait: s => s === "wait" || s === "chg" || s === "del", done: s => s === "done", gone: s => s === "gone" };
 // 状態のラベル。PR がある状態は「確認待ち #12」のようにラベル自体を PR へのリンクにする
 const ST_SHORT = { done: "確定", wait: "確認待ち", chg: "差し戻し", del: "削除待ち", gone: "取り下げ" };
 const ICON_EXT = `<svg class="ext" viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -1173,7 +1120,6 @@ function statusCell(r) {
   if (r.rs && (r.status === "wait" || r.status === "del") && r.rs.approved) sub = `<span class="okline">✓ 承認 ${esc(r.rs.approvers.join("、"))}</span>`;
   if (r.status === "chg") sub = `修正依頼 ${esc(r.rs.changers.join("、"))}`;
   if (r.status === "del" && r.reason) sub += `${sub ? "<br>" : ""}理由：${esc(r.reason)}`;
-  if (r.status === "done" && exportedAt.has(r.code)) sub = `抽出済 ${esc(String(exportedAt.get(r.code)).slice(5, 10).replace("-", "/"))}`;
   const label = r.pr
     ? `<a class="st ${cls}" href="${esc(r.pr.html_url)}" target="_blank" rel="noopener" title="確認依頼（PR #${r.pr.number}）を GitHub で開く">${ST_SHORT[r.status]}<span class="prno">#${r.pr.number}</span>${ICON_EXT}</a>`
     : `<span class="st ${cls}">${ST_SHORT[r.status]}</span>`;
@@ -1233,11 +1179,8 @@ function renderLedger() {
   if (ex) {   // 検定を選んでいるときは、その検定の件数をまとめて表示
     const er = records.filter(r => examIdOf(r) === ex);
     const done = er.filter(r => r.status === "done");
-    const notExp = done.filter(r => !exportedAt.has(r.code)).length;
-    const pend = er.filter(r => ["wait", "chg"].includes(r.status)).length;
-    const log = exportLogs[ex]?.data?.exports || [], last = log[log.length - 1];
-    summary = `　｜　この検定：確定 ${done.length} 件（未抽出 ${notExp} 件）・確認待ち ${pend} 件` +
-      (last ? `・前回の抽出 ${String(last.at).slice(0, 16)}（${last.count} 件）` : "・まだ抽出していません");
+    const pend = er.filter(r => ["wait", "chg", "del"].includes(r.status)).length;
+    summary = `　｜　この検定：確定 ${done.length} 件・確認待ち ${pend} 件`;
   }
   $("lCount").textContent = `${rows.length} 件表示（全 ${records.length} 件）　新しい順${summary}`;
 }
@@ -1282,21 +1225,6 @@ function downloadImportCsv(recs, label, msgId = "lMsg") {
   showMsg(msgId, "ok", `取り込み用 CSV（${recs.length} 件）をダウンロードしました。`);
   return true;
 }
-// 取り込み用CSVを出し、検定ごとに抽出の記録を残す
-async function exportAndRecord(recs, label, mode = "manual", msgId = "lMsg") {
-  recs = recs.filter(r => r.status === "done");
-  if (!downloadImportCsv(recs, label, msgId)) return false;
-  const groups = {};
-  recs.forEach(r => (groups[examIdOf(r)] = groups[examIdOf(r)] || []).push(r.code));
-  try {
-    for (const [id, codes] of Object.entries(groups)) await recordExport(id, codes, mode);
-    showMsg(msgId, "ok", `取り込み用 CSV（${recs.length} 件）をダウンロードし、抽出の記録を残しました。`);
-  } catch (e) {
-    showMsg(msgId, "ng", `CSV はダウンロードしましたが、抽出の記録を残せませんでした。\n${e.message}`);
-  }
-  if ($("tab-ledger").classList.contains("active")) renderLedger();
-  return true;
-}
 // ファイルを保存する（リンクをページに置いてからクリックし、少し待ってから後片付けする）
 function saveFile(text, name, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -1306,7 +1234,7 @@ function saveFile(text, name, type) {
 }
 function visibleRecords() {
   const q = $("lSearch").value.trim().toLowerCase();
-  const fil = FILTERS[$("lStatus").value];
+  const fil = FILTERS[$("lStatus").value] || FILTERS.active;
   const ex = $("lExam").value;
   return records.filter(r => fil(r.status, r) && (!ex || examIdOf(r) === ex) && (!q || COLUMNS.some(c => String(r[c] ?? "").toLowerCase().includes(q))));
 }
@@ -1462,14 +1390,12 @@ $("btnImportCsv").onclick = () => {
   const rows = visibleRecords().filter(r => r.status === "done");
   const ex = $("lExam").value;
   let warn = "";
-  const already = rows.filter(r => exportedAt.has(r.code)).length;
-  if (already) warn += `\n\n⚠ すでに抽出済みのクーポンが ${already} 件含まれます。取り込み先で二重登録にならないよう注意してください（未抽出だけを出すときは、状態を「確定（未抽出）」にしてください）。`;
   if (ex) {
     const pend = records.filter(r => examIdOf(r) === ex && ["wait", "chg"].includes(r.status)).length;
     if (pend) warn += `\n\n⚠ この検定には、まだ確定していないクーポン（確認待ち・差し戻し）が ${pend} 件あります。これらは今回の CSV に含まれません。`;
   }
-  if (rows.length && !confirm(`表示中の確定済みクーポン ${rows.length} 件を取り込み用CSVで出力し、抽出の記録を残します。${warn}`)) return;
-  exportAndRecord(rows, ex ? `${ex}-${nowIso().replace(/\D/g, "").slice(0, 12)}` : "", "ledger");
+  if (rows.length && !confirm(`表示中の確定済みクーポン ${rows.length} 件を取り込み用CSVで出力します。${warn}`)) return;
+  downloadImportCsv(rows, ex ? `${ex}-${nowIso().replace(/\D/g, "").slice(0, 12)}` : "");
 };
 $("lExam").addEventListener("change", renderLedger);
 $("btnSave").onclick = saveSettings;
