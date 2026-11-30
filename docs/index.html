@@ -1241,6 +1241,7 @@ function visibleRecords() {
 function fillExamFilter() {
   const keep = $("lExam").value;
   const ids = new Set((cfg.exams || []).map(e => e.id)); records.forEach(r => ids.add(examIdOf(r)));
+  ids.delete(UNASSIGNED);   // 「検定なし」は絞り込みに出さない（「すべての検定」で表示される）
   $("lExam").innerHTML = `<option value="">すべての検定</option>` + [...ids].map(id => `<option value="${esc(id)}">${esc(examName(id))}</option>`).join("");
   if ([...ids].includes(keep)) $("lExam").value = keep;
 }
