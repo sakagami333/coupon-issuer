@@ -421,10 +421,10 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
   <h2>発行済み一覧・確認状況</h2>
   <div class="toolbar">
     <select id="lStatus">
-      <option value="active">すべて（取り下げを除く）</option>
-      <option value="wait">確認待ち（差し戻し・削除待ちを含む）</option>
+      <option value="active">すべて(取下げ除く)</option>
+      <option value="wait" title="確認待ち・差し戻し・削除待ちなど、誰かの対応が必要なもの">承認待ち</option>
       <option value="done">確定</option>
-      <option value="gone">取り下げ</option>
+      <option value="gone">取下げ</option>
     </select>
     <select id="lExam"><option value="">すべての検定</option></select>
     <input type="search" id="lSearch" placeholder="コード・組織名・メモなどで検索">
