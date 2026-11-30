@@ -1,0 +1,19 @@
+{
+  "code": "scb270123-ptn-m8pxgqye",
+  "code_source": "generated",
+  "exam_id": "2027-01-scb",
+  "exam_name": "SCB 2027#01",
+  "product": "SCB",
+  "exam_date": "2027-01-23",
+  "category": "ptn",
+  "issued_at": "2026-11-30 20:48:48",
+  "issued_by": "Kimi Sakagami (sakagami333)",
+  "recipient_org": "ほげほげ",
+  "max_users": 100,
+  "email_restriction": "",
+  "expires_on": "2027-01-15",
+  "discount": "受験料 100%割引",
+  "discount_type": "percent",
+  "discount_value": 100,
+  "note": "SCB 2027#01 - ほげほげ"
+}
