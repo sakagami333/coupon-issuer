@@ -396,7 +396,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 
     <label for="fNote">メモ</label>
     <div><input id="fNote" placeholder="空欄なら「検定名 - 配布先名」が自動で入ります">
-    <div class="hint" id="noteHint">空欄のままなら、配布先ごとに「検定名 - 配布先名」（例：SCB 2027#01[2027-01-22,23] - 株式会社サンプル）が入ります。入力した場合は、入力した内容がすべての配布先に入ります</div></div>
+    <div class="hint" id="noteHint">空欄のままなら、配布先ごとに「検定名 - 配布先名」（例：SCB 2027#01 - 株式会社サンプル）が入ります。入力した場合は、入力した内容がすべての配布先に入ります</div></div>
 
     <label>コードの見本</label>
     <div class="preview" id="preview"></div>
@@ -697,14 +697,8 @@ function examIdOf(r) {
   if (r._folder && !/^\d{4}$/.test(r._folder)) return r._folder;
   return UNASSIGNED;
 }
-// 受検日の書き方：1日目は YYYY-MM-DD、2日目以降は1日目と違う部分だけ（同じ月→DD、同じ年→MM-DD）
-function datesShort(dates) {
-  const ds = [...(dates || [])].sort(); if (!ds.length) return "";
-  const [y0, m0] = ds[0].split("-");
-  return ds[0] + ds.slice(1).map(d => { const [y, m, dd] = d.split("-"); return "," + (y !== y0 ? d : m !== m0 ? `${m}-${dd}` : dd); }).join("");
-}
-// 検定名（保存用の短い形）：「SAI 2027#01[2027-01-22,23]」
-const examShort = (e) => e ? `${PCODE(e.product)} ${e.round || ""}[${datesShort(e.dates)}]`.replace("  ", " ") : "";
+// 検定名（保存用の短い形）：「SAI 2027#01」（種類の略号 + 回次）
+const examShort = (e) => e ? `${PCODE(e.product)} ${e.round || ""}`.trim() : "";
 function examName(id) {
   if (id === UNASSIGNED) return "検定なし（試験データなど）";
   const e = (cfg.exams || []).find(x => x.id === id);
