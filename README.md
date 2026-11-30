@@ -316,8 +316,10 @@
 - **Automatically delete head branches** をオンにする（マージ後に PR のブランチが自動で消えます）
 
 **コミット署名を必須にする場合（Require signed commits）**
-- ツールが発行・削除申請で作るコミットには署名が付きませんが、Squash and merge でマージすれば、`main` に入るのは GitHub が署名した 1 つのコミットだけです。そのため署名必須の `main` でも確定できます（通常のマージ・Rebase ではマージできません）。
-- 前提として、GHES で GitHub がコミットに署名する機能（web commit signing）が有効になっている必要があります（インスタンスの管理者が設定）。
+- ツールが発行・削除申請で作るコミットは、GitHub の GraphQL API（`createCommitOnBranch`）で作るため、GitHub が署名します（PR の Commits タブで **Verified** と表示されます）。PR の中のコミットが署名付きなので、署名必須の `main` にもマージできます。
+  - REST API で作ったコミットには署名が付かず、Squash and merge でもマージできません（「Merging is blocked — Commits must have verified signatures.」）。
+  - ツールの古い版で作った PR は署名なしなので、取り下げて発行し直してください。
+- 前提として、GHES で GitHub がコミットに署名する機能（web commit signing）が有効になっている必要があります（インスタンスの管理者が設定）。また、ブラウザから GraphQL API（`https://ホスト名/api/graphql`）を呼べる必要があります。
 - 署名必須の対象は `main`（デフォルトブランチ）だけにしてください。すべてのブランチを対象にすると、発行・削除申請のブランチを作れなくなります。
 - マージする人が自分で署名の鍵を用意する必要はありません。
 

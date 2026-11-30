@@ -613,20 +613,42 @@ class GitHub {
   async headSha(branch) { return (await this.call("GET", `${this.repo}/git/ref/heads/${this.path(branch)}`)).object.sha; }
   createBranch(name, sha) { return this.call("POST", `${this.repo}/git/refs`, { ref: `refs/heads/${name}`, sha }); }
   deleteBranch(name) { return this.call("DELETE", `${this.repo}/git/refs/heads/${this.path(name)}`, null, [404, 422]); }
-  async commitFiles(branch, files, message) {   // 複数ファイルを1コミットでブランチに入れる
+  // GraphQL の URL：https://api.github.com → https://api.github.com/graphql、GHES の https://ホスト/api/v3 → https://ホスト/api/graphql
+  graphqlUrl() { return /\/api\/v3$/.test(this.base) ? this.base.replace(/\/api\/v3$/, "/api/graphql") : this.base + "/graphql"; }
+  async graphql(query, variables) {
+    const r = await fetch(this.graphqlUrl(), {
+      method: "POST", cache: "no-store",
+      headers: { "Authorization": `Bearer ${this.s.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+    });
+    let j = null; try { j = await r.json(); } catch {}
+    if (!r.ok || j?.errors?.length) {
+      const detail = j?.errors?.map(x => x.message).join(" / ") || j?.message || "";
+      const e = new Error(`GitHub（GraphQL）への書き込みが失敗しました（${r.status}）${detail ? "：" + detail : ""}`); e.status = r.status; throw e;
+    }
+    return j.data;
+  }
+  // ブランチにコミットを1つ作る。createCommitOnBranch で作ったコミットには GitHub が署名する（main の「署名必須」に対応するため）
+  async commitOnBranch(branch, headOid, message, additions = [], deletions = []) {
+    const [owner, repo] = [this.s.owner, this.s.repo];
+    const d = await this.graphql(`mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }`, { input: {
+      branch: { repositoryNameWithOwner: `${owner}/${repo}`, branchName: branch },
+      message: { headline: message },
+      fileChanges: { additions: additions.map(f => ({ path: f.path, contents: b64encode(f.text) })), deletions: deletions.map(path => ({ path })) },
+      expectedHeadOid: headOid,
+    } });
+    return d.createCommitOnBranch.commit.oid;
+  }
+  async commitFiles(branch, files, message) {   // 複数ファイルを1コミットで新しいブランチに入れる
     const head = await this.headSha(this.s.branch);
-    const base = await this.call("GET", `${this.repo}/git/commits/${head}`);
-    const tree = await this.call("POST", `${this.repo}/git/trees`, { base_tree: base.tree.sha,
-      tree: files.map(f => ({ path: f.path, mode: "100644", type: "blob", content: f.text })) });
-    const commit = await this.call("POST", `${this.repo}/git/commits`, { message, tree: tree.sha, parents: [head] });
-    await this.createBranch(branch, commit.sha);
+    await this.createBranch(branch, head);
+    try { await this.commitOnBranch(branch, head, message, files); }
+    catch (e) { await this.deleteBranch(branch).catch(() => {}); throw e; }
   }
-  putFile(p, text, branch, message) { return this.call("PUT", `${this.repo}/contents/${this.path(p)}`, { message, content: b64encode(text), branch }); }
-  deleteFile(p, sha, branch, message) { return this.call("DELETE", `${this.repo}/contents/${this.path(p)}`, { message, sha, branch }); }
+  async deleteFile(p, sha, branch, message) {   // ブランチ上のファイルを1つ消すコミットを作る
+    await this.commitOnBranch(branch, await this.headSha(branch), message, [], [p]);
+  }
   tree(branch) { return this.call("GET", `${this.repo}/git/trees/${this.path(branch)}?recursive=1`); }
-  updateFile(p, text, branch, message, sha) {
-    return this.call("PUT", `${this.repo}/contents/${this.path(p)}`, { message, content: b64encode(text), branch, ...(sha ? { sha } : {}) });
-  }
   async blob(sha) { return b64decode((await this.call("GET", `${this.repo}/git/blobs/${sha}`)).content); }
   async pulls(state, pages = 10) {
     const all = [];
