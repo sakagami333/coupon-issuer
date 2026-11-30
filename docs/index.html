@@ -377,7 +377,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 <!-- 発行 -->
 <section id="tab-issue" class="active">
   <h2>クーポンを発行する</h2>
-  <div class="flow">流れ：<b>① 入力して「発行リストに追加」</b>（何回でも追加できます） → <b>② 発行リストを確認して「まとめて発行」</b>（1つの確認依頼＝PR になります） → ③ 部内の誰かが GitHub で確認・承認 → <b>④ 一覧で「マージして確定」</b> → ⑤ お客様へ送付</div>
+  <div class="flow">流れ：<b>① 入力して「発行リストに追加」</b>（何回でも追加できます） → <b>② 発行リストを確認して「まとめて発行」</b>（1つの確認依頼＝PR になります） → ③ 部内の誰かが GitHub で確認・承認 → <b>④ 発行者が GitHub で PR をマージ（確定）</b> → ⑤ お客様へ送付</div>
 
   <h3>1. 発行内容を入力</h3>
   <div class="grid">
@@ -639,9 +639,6 @@ class GitHub {
   createPull(title, head, body) { return this.call("POST", `${this.repo}/pulls`, { title, head, base: this.s.branch, body }); }
   closePull(n) { return this.call("PATCH", `${this.repo}/pulls/${n}`, { state: "closed" }); }
   reviews(n) { return this.call("GET", `${this.repo}/pulls/${n}/reviews?per_page=100`); }
-  // Squash and merge：PR の中身を GitHub が 1 つのコミットにまとめて署名する。
-  // main に「署名必須」がかかっていても、ツールが作った署名なしのコミットは main に入らないので確定できる
-  merge(n, title) { return this.call("PUT", `${this.repo}/pulls/${n}/merge`, { commit_title: title, commit_message: "", merge_method: "squash" }); }
 }
 
 /* ---------- 状態 ---------- */
@@ -1022,7 +1019,7 @@ async function issueBatch() {
     cart = []; saveCart(); renderCart();
     showMsg("cartMsg", "ok", `${recs.length} 件を発行して、確認依頼（PR #${pr.number}）を1つ作りました。`);
     $("result").innerHTML =
-      `<div class="warnline">⚠ まだお客様に送らないでください。確認者の承認 → 一覧で「マージして確定」をしてから送付します。</div>` +
+      `<div class="warnline">⚠ まだお客様に送らないでください。確認者の承認 → 発行者が GitHub で PR をマージ（確定）してから送付します。</div>` +
       `<table><thead><tr><th>コード</th><th>検定</th><th>受検日</th><th>配布先</th></tr></thead><tbody>` +
       recs.map(r => `<tr><td><code>${esc(r.code)}</code></td><td>${esc(productLabel(r.product))}</td><td class="nw">${esc(r.exam_date)}</td><td>${esc(r.recipient_org)}</td></tr>`).join("") +
       `</tbody></table><div style="margin-top:12px"><a class="btn sub" href="${esc(pr.html_url)}" target="_blank" rel="noopener">確認依頼（PR #${pr.number}）を開く</a> ` +
@@ -1064,41 +1061,6 @@ async function copy(text, btn) {
 }
 
 /* ---------- 一覧の操作 ---------- */
-async function mergePr(code) {
-  const r = records.find(x => x.code === code); if (!r?.pr) return;
-  await loadRecords();
-  const cur = records.find(x => x.code === code);
-  if (!cur?.pr || cur.pr.number !== r.pr.number) { showMsg("lMsg", "ng", "状態が変わっていました。一覧を最新にしました。"); renderLedger(); return; }
-  if (cur.pr.user.login !== me.login) { showMsg("lMsg", "ng", "マージできるのは発行した本人だけです。"); return; }
-  if (!cur.rs.approved) { showMsg("lMsg", "ng", "まだ確認者の承認（Approve）がありません。"); renderLedger(); return; }
-  const group = records.filter(x => x.pr && x.pr.number === cur.pr.number);
-  if (cur.status === "wait") {
-    for (const g of group) {   // 先に別の依頼が確定していたら止める
-      const dup = findDuplicate(g, ["done", "del"]);
-      if (dup) { showMsg("lMsg", "ng", duplicateMessage(dup, g) + "\nこの確認依頼は「取り下げ」てください。"); return; }
-    }
-  }
-  const isDel = cur.status === "del";
-  const n = group.length;
-  if (!confirm(isDel ? `クーポン ${code} の削除を確定しますか？`
-                     : `PR #${cur.pr.number} の ${n} 件をまとめて確定しますか？\n確定後、取り込み用CSVをダウンロードして、クーポン登録ツールで登録してください。`)) return;
-  try {
-    const batchCodes = new Set(group.map(g => g.code));
-    await gh.merge(cur.pr.number, isDel ? `クーポン削除: ${code}（${cur.recipient_org}） #${cur.pr.number}` : `${cur.pr.title} #${cur.pr.number}`);
-    await gh.deleteBranch(cur.pr.head.ref);
-    await loadRecords(); renderLedger();
-    showMsg("lMsg", "ok", isDel ? `「${code}」を削除しました。` : `${n} 件を確定しました。取り込み用CSVをダウンロードして、クーポン登録ツールで登録してください。`);
-    if (!isDel) {
-      const b = document.createElement("button"); b.className = "btn sm go"; b.style.marginLeft = "12px";
-      b.textContent = `この ${n} 件の取り込み用CSVをダウンロード`;
-      b.onclick = () => downloadImportCsv(records.filter(x => batchCodes.has(x.code)), `pr${cur.pr.number}`);
-      $("lMsg").appendChild(b);
-    }
-  } catch (e) {
-    showMsg("lMsg", "ng", "マージできませんでした。\n" + e.message +
-      (e.status === 405 ? "\n（GitHub 側の条件を満たしていない可能性があります。PR の画面を確認してください）" : ""));
-  }
-}
 async function withdrawPr(code) {
   const r = records.find(x => x.code === code); if (!r?.pr) return;
   const isDel = r.status === "del";
@@ -1135,7 +1097,7 @@ async function requestDelete(code) {
     const pr = await gh.createPull(`【削除】${productLabel(r.product)} ${r.exam_date} ${r.recipient_org}`, branch, prBodyDelete(rec, reason.trim()));
     branch = null;
     await loadRecords(); renderLedger();
-    showMsg("lMsg", "ok", `削除の確認依頼（PR #${pr.number}）を作りました。承認されたら「マージして確定」で削除されます。`);
+    showMsg("lMsg", "ok", `削除の確認依頼（PR #${pr.number}）を作りました。承認されたら、GitHub で PR をマージすると削除されます。`);
   } catch (e) {
     if (branch) gh.deleteBranch(branch).catch(() => {});
     showMsg("lMsg", "ng", "削除申請できませんでした。\n" + e.message);
@@ -1151,7 +1113,8 @@ const ICON_EXT = `<svg class="ext" viewBox="0 0 12 12" width="9" height="9" aria
 function statusCell(r) {
   const cls = r.status;
   let sub = "";
-  if (r.rs && (r.status === "wait" || r.status === "del") && r.rs.approved) sub = `<span class="okline">✓ 承認 ${esc(r.rs.approvers.join("、"))}</span>`;
+  // 確定（マージ）はツールではなく GitHub の PR 画面で行う
+  if (r.rs && (r.status === "wait" || r.status === "del") && r.rs.approved) sub = `<span class="okline">✓ 承認 ${esc(r.rs.approvers.join("、"))}</span>` + (r.pr ? `<br>GitHub の PR でマージすると確定` : "");
   if (r.status === "chg") sub = `修正依頼 ${esc(r.rs.changers.join("、"))}`;
   if (r.status === "del" && r.reason) sub += `${sub ? "<br>" : ""}理由：${esc(r.reason)}`;
   const label = r.pr
@@ -1163,7 +1126,6 @@ function actionCell(r) {
   const a = [];
   const mine = r.pr && r.pr.user?.login === me.login;
   const many = r.prCount > 1 && r.status !== "del" ? `${r.prCount}件まとめて` : "";
-  if ((r.status === "wait" || r.status === "del") && mine && r.rs.approved) a.push(`<button class="btn sm go" data-act="merge" data-code="${esc(r.code)}" title="マージして確定${many ? "（" + many + "）" : ""}">確定する</button>`);
   if (r.status === "wait" && mine && !r.rs.approved) a.push(`<button class="btn sm sub" data-req="${r.pr.number}" title="確認者への依頼文（Slack 用）をコピー">依頼文</button>`);
   if (["wait","chg","del"].includes(r.status) && mine) a.push(`<button class="btn sm warn" data-act="withdraw" data-code="${esc(r.code)}" title="取り下げ${many ? "（" + many + "）" : ""}">取り下げ</button>`);
   if (r.status === "done") a.push(`<button class="btn sm warn" data-act="delete" data-code="${esc(r.code)}">削除申請</button>`);
@@ -1244,7 +1206,7 @@ function importProblems(r) {
 }
 function downloadImportCsv(recs, label, msgId = "lMsg") {
   recs = recs.filter(r => r.status === "done");
-  if (!recs.length) { showMsg(msgId, "ng", "出力できる「確定」のクーポンがありません。\n（取り込み用CSVは「確定」になったものだけが対象です。確認待ちのものは、承認されて「マージして確定」してから出力してください）"); return false; }
+  if (!recs.length) { showMsg(msgId, "ng", "出力できる「確定」のクーポンがありません。\n（取り込み用CSVは「確定」になったものだけが対象です。確認待ちのものは、承認されて GitHub で PR をマージしてから出力してください）"); return false; }
   const bad = recs.map(r => [r, importProblems(r)]).filter(([, p]) => p.length);
   if (bad.length) {
     showMsg(msgId, "ng", `次のクーポンは取り込みに必要な項目が足りないため、出力できません。\n` +
@@ -1421,7 +1383,7 @@ $("lTable").addEventListener("click", e => {
   const q = e.target.closest("[data-req]");
   if (q) { const g = records.filter(x => x.pr && x.pr.number === +q.dataset.req && x.status !== "del"); copy(requestText(g, g[0].pr), q); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
-  const fn = { merge: mergePr, withdraw: withdrawPr, delete: requestDelete }[b.dataset.act];
+  const fn = { withdraw: withdrawPr, delete: requestDelete }[b.dataset.act];
   b.disabled = true; $("lMsg").className = "msg";
   fn(b.dataset.code).finally(() => { b.disabled = false; });
 });
