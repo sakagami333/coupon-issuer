@@ -1,0 +1,19 @@
+{
+  "code": "scb270123-biz-985jwy9f",
+  "code_source": "generated",
+  "exam_id": "2027-01-scb",
+  "exam_name": "SCB 2027#01[2027-01-22,23]",
+  "product": "SCB",
+  "exam_date": "2027-01-23",
+  "category": "biz",
+  "issued_at": "2026-11-30 14:44:46",
+  "issued_by": "Kimi Sakagami (sakagami333)",
+  "recipient_org": "テスト株式会社",
+  "max_users": 20,
+  "email_restriction": "",
+  "expires_on": "2027-01-15",
+  "discount": "受験料 100%割引",
+  "discount_type": "percent",
+  "discount_value": 100,
+  "note": "SCB 2027#01[2027-01-22,23] - テスト株式会社"
+}
