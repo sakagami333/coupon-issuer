@@ -240,6 +240,13 @@ tr.muted td { color:var(--faint); }
 .ngtext { color:var(--ng); font-weight:500; }
 .oktext { color:var(--ok-text); }
 #cartTable .cartCode { height:28px; }
+#cartTable td { vertical-align:middle; }
+#cartTable .cartEdit { height:28px; padding:2px 8px; font-size:13px; }
+#cartTable input.cartEdit.org { width:180px; }
+#cartTable input.cartEdit.users { width:64px; text-align:right; font-family:var(--mono); }
+#cartTable input.cartEdit.email { width:160px; }
+#cartTable input.cartEdit.note { width:260px; }
+#cartTable select.cartEdit { width:auto; padding-right:28px; }
 #cartTable .cartCode:not(:placeholder-shown) { background:rgba(0,122,255,.10); box-shadow:inset 0 0 0 1px rgba(0,122,255,.35); }
 .toolbar { gap:8px; }
 .toolbar select, .toolbar input { height:32px; }
@@ -406,6 +413,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 
   <h3 id="cartTitle">2. 発行リスト</h3>
   <div class="hint">発行リストはこのパソコンに保存されます。途中で閉じても、続きから発行できます。<br>
+  配布先・区分・利用者数・メール制限・割引・メモは、この表の中で直接直せます（検定・受検日を変えるときは、行を削除して追加し直してください）。<br>
   営業部のツールなどでコードが決まっている場合は、「コード」欄に入力してください。コードを縦に並べてコピーし、1行目の欄に貼り付けると、上から順に入ります。</div>
   <div class="tablewrap" style="margin-top:8px"><table id="cartTable"></table></div>
   <div class="actions">
@@ -926,6 +934,33 @@ function cartIssues() {
     return dup ? `発行済みあり：${dup.code}（${STATUS_TEXT[dup.status]}）` : "";
   });
 }
+// 発行リストの中で直接直せる欄
+const ed = (it, f, cls, extra = "") => `<input class="cartEdit ${cls}" data-id="${esc(it.id)}" data-f="${f}" value="${esc(it[f] ?? "")}" ${extra}>`;
+const defaultNote = (it, org = it.recipient_org) => `${it.exam_name || productLabel(it.product)} - ${org}`;
+function editCartItem(it, f, raw) {
+  const v = String(raw ?? "").trim();
+  if (f === "recipient_org") {
+    const org = fixOrgName(v);
+    if (!org) return "配布先（組織名）は空にできません";
+    const after = { ...it, recipient_org: org };
+    if (cart.some(x => x.id !== it.id && dupKey(x) === dupKey(after))) return `「${org}」は同じ検定・受検日ですでにリストにあります`;
+    if (it.note === defaultNote(it)) it.note = defaultNote(it, org);   // メモが自動のままなら配布先名も合わせる
+    it.recipient_org = org;
+  } else if (f === "max_users") {
+    const n = v.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    if (!/^[1-9][0-9]*$/.test(n)) return "利用者数は 1 以上の整数で入れてください";
+    it.max_users = +n;
+  } else if (f === "category") {
+    if (!cfg.categories.some(c => c.code === v)) return "区分を選んでください";
+    it.category = v;
+  } else if (f === "discount") {
+    const dc = discountOf(v);
+    if (!["percent", "fixed_cart"].includes(dc.type) || !(dc.value > 0)) return `割引内容「${v}」の割引区分・割引値が設定されていません`;
+    Object.assign(it, { discount: v, discount_type: dc.type, discount_value: dc.value });
+  } else if (f === "email_restriction") it.email_restriction = v;
+  else if (f === "note") it.note = v || defaultNote(it);   // 空にしたら「検定名 - 配布先名」に戻す
+  return "";
+}
 function renderCart() {
   const issues = cartIssues();
   $("cartTitle").textContent = `2. 発行リスト（${cart.length} 件）`;
@@ -938,10 +973,13 @@ function renderCart() {
       `<td>${issues[i] ? `<span class="ngtext">⚠ ${esc(issues[i])}</span>` : `<span class="oktext">OK</span>`}</td>` +
       `<td><button class="btn sm warn" data-rm="${esc(it.id)}">削除</button></td>` +
       `<td>${esc(productLabel(it.product))}</td>` +
-      `<td class="nw">${esc(it.exam_date)}</td><td class="nw">${esc(it.expires_on || "")}</td><td>${esc(it.recipient_org)}</td>` +
-      `<td>${esc(categoryLabel(it.category))}</td><td class="nw" style="text-align:right">${it.max_users ? esc(it.max_users) + "名" : ""}</td>` +
-      `<td>${esc(it.email_restriction || "")}</td>` +
-      `<td>${esc(discountShort(it))}</td><td>${esc(it.note)}</td></tr>`).join("") + "</tbody>";
+      `<td class="nw">${esc(it.exam_date)}</td><td class="nw">${esc(it.expires_on || "")}</td>` +
+      `<td>${ed(it, "recipient_org", "org")}</td>` +
+      `<td><select class="cartEdit" data-id="${esc(it.id)}" data-f="category">${cfg.categories.map(c => `<option value="${esc(c.code)}"${c.code === it.category ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></td>` +
+      `<td class="nw">${ed(it, "max_users", "users", "inputmode=\"numeric\"")} 名</td>` +
+      `<td>${ed(it, "email_restriction", "email", "placeholder=\"（なし）\"")}</td>` +
+      `<td><select class="cartEdit" data-id="${esc(it.id)}" data-f="discount">${[...new Set([it.discount, ...cfg.discounts.map(d => d.label)])].map(l => `<option${l === it.discount ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></td>` +
+      `<td>${ed(it, "note", "note", `title="${esc(it.note)}"`)}</td></tr>`).join("") + "</tbody>";
 }
 
 // まとめて発行（1つの PR）
@@ -1347,6 +1385,14 @@ $("cartTable").addEventListener("change", e => {
   const it = cart.find(x => x.id === inp.dataset.id); if (!it) return;
   it.code = inp.value.trim(); saveCart(); renderCart();
   if (!cartIssues().some(Boolean)) $("cartMsg").className = "msg";   // 直ったらエラー表示を消す
+});
+$("cartTable").addEventListener("change", e => {
+  const el = e.target.closest(".cartEdit"); if (!el) return;
+  const it = cart.find(x => x.id === el.dataset.id); if (!it) return;
+  const err = editCartItem(it, el.dataset.f, el.value);
+  saveCart(); renderCart();
+  if (err) showMsg("cartMsg", "ng", err + "（元の値に戻しました）");
+  else if (!cartIssues().some(Boolean)) $("cartMsg").className = "msg";
 });
 $("cartTable").addEventListener("paste", e => {
   const inp = e.target.closest(".cartCode"); if (!inp) return;
