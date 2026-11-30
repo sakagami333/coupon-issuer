@@ -308,6 +308,14 @@
   - **Dismiss stale pull request approvals when new commits are pushed**：オン
 - **Do not allow bypassing the above settings**：オン（管理者も例外にしない）
 
+あわせて「Settings」→「General」→「Pull Requests」で **Allow squash merging** をオンにしてください（ツールの「確定する」は Squash and merge でマージします）。
+
+**コミット署名を必須にする場合（Require signed commits）**
+- ツールが発行・削除申請で作るコミットには署名が付きませんが、「確定する」は Squash and merge なので、`main` に入るのは GitHub が署名した 1 つのコミットだけです。そのため署名必須の `main` でも確定できます。
+- 前提として、GHES で GitHub がコミットに署名する機能（web commit signing）が有効になっている必要があります（インスタンスの管理者が設定）。
+- 署名必須の対象は `main`（デフォルトブランチ）だけにしてください。すべてのブランチを対象にすると、発行・削除申請のブランチを作れなくなります。
+- 確定する人が自分で署名の鍵を用意する必要はありません。
+
 > github.com の **無料プランの個人 Private リポジトリでは、ブランチ保護が効きません。**
 > この場合でも、ツールは「本人以外の Approve があるときだけ」マージボタンを出しますが、GitHub の画面から直接マージすることは止められません。お試し期間は運用ルールで守り、本番（GHES）ではブランチ保護を必ず設定してください。
 

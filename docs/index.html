@@ -631,7 +631,9 @@ class GitHub {
   createPull(title, head, body) { return this.call("POST", `${this.repo}/pulls`, { title, head, base: this.s.branch, body }); }
   closePull(n) { return this.call("PATCH", `${this.repo}/pulls/${n}`, { state: "closed" }); }
   reviews(n) { return this.call("GET", `${this.repo}/pulls/${n}/reviews?per_page=100`); }
-  merge(n, title) { return this.call("PUT", `${this.repo}/pulls/${n}/merge`, { commit_title: title }); }
+  // Squash and merge：PR の中身を GitHub が 1 つのコミットにまとめて署名する。
+  // main に「署名必須」がかかっていても、ツールが作った署名なしのコミットは main に入らないので確定できる
+  merge(n, title) { return this.call("PUT", `${this.repo}/pulls/${n}/merge`, { commit_title: title, commit_message: "", merge_method: "squash" }); }
 }
 
 /* ---------- 状態 ---------- */
