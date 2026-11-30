@@ -347,3 +347,4 @@
 - 各メンバーのトークンに必要な権限は次のとおりです。
   - **classic token：** `repo`
   - **Fine-grained token：** Contents（Read and write）と Pull requests（Read and write）
+
