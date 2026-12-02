@@ -356,34 +356,26 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 #lTable { --memo-color:color-mix(in srgb, var(--muted) 50%, var(--text-2)); }
 #lTable .c-org .sub { color:var(--memo-color); font-size:10.8px; }
 </style>
-</head>
+<style>
+  .result .btnrow { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; }
+  .result .okline { color:var(--ok, #065f46); font-weight:bold; }
+</style>
 <body>
 <header>
   <h1>検定クーポン発行ツール</h1>
-  <span id="who"></span>
 </header>
-<nav><span class="navwrap">
-  <button data-tab="issue" class="active">① クーポンを発行する</button>
-  <button data-tab="ledger">② 発行済み一覧・確認状況 <span id="waitBadge" class="badge" style="display:none"></span></button>
-  <button data-tab="settings">⚙ 設定</button>
-</span></nav>
 
 <main>
-<div id="noSettings" class="msg ng nosettings">
-  <b>このブラウザには、ツールの設定（トークンなど）が保存されていません。</b>そのため GitHub に接続できず、検定やクーポンを読み込めません。<br>
-  ブラウザの「Cookie と他のサイトデータ」を消したときや、別のブラウザ・別の開き方（Pages の URL／ダウンロードしたファイル）で開いたときに起こります。
-  <div><button type="button" id="btnGoSettings">「設定」タブを開いて入力する</button></div>
-</div>
-<!-- 発行 -->
 <section id="tab-issue" class="active">
   <h2>クーポンを発行する</h2>
-  <div class="flow">流れ：<b>① 入力して「発行リストに追加」</b>（何回でも追加できます） → <b>② 発行リストを確認して「まとめて発行」</b>（1つの確認依頼＝PR になります） → ③ 部内の誰かが GitHub で確認・承認 → <b>④ 発行者が GitHub で PR をマージ（確定）</b> → ⑤ お客様へ送付</div>
+  <div class="flow">流れ：<b>① 入力して「発行リストに追加」</b>（何回でも追加できます） → <b>② 発行リストを確認して「発行してCSVをダウンロード」</b> → ③ ダウンロードした CSV をクーポン登録ツールに取り込む</div>
+  <div class="hint" style="margin:0 0 20px">このツールはブラウザの中だけで動き、入力した内容はどこにも送られません。発行したクーポンはこのツールには残りません（クーポン登録ツールで管理します）。過去に発行したクーポンとの重複はチェックしません。</div>
 
   <h3>1. 発行内容を入力</h3>
   <div class="grid">
     <label for="fExam" class="req">検定</label>
     <div><select id="fExam"></select><select id="fProduct" hidden></select>
-      <div class="hint" id="examHint">登録済みの検定から選びます。検定の登録・変更は管理者が GitHub の config.json で行います</div></div>
+      <div class="hint" id="examHint">登録済みの検定から選びます。検定の登録・変更は管理者がこのファイルの設定（CONFIG）で行います</div></div>
 
     <label class="req">受検日</label>
     <div><div id="dateList" class="datechk"></div>
@@ -403,7 +395,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 
     <label for="fNote">メモ</label>
     <div><input id="fNote" placeholder="空欄なら「検定名 - 配布先名」が自動で入ります">
-    <div class="hint" id="noteHint">空欄のままなら、配布先ごとに「検定名 - 配布先名」（例：SCB 2027#01 - 株式会社サンプル）が入ります。入力した場合は、入力した内容がすべての配布先に入ります</div></div>
+    <div class="hint" id="noteHint">空欄のままなら、配布先ごとに「検定名 - 配布先名」が入ります。入力した場合は、入力した内容がすべての配布先に入ります</div></div>
 
     <label>コードの見本</label>
     <div class="preview" id="preview"></div>
@@ -412,124 +404,110 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
   <div id="msg" class="msg"></div>
 
   <h3 id="cartTitle">2. 発行リスト</h3>
-  <div class="hint">発行リストはこのパソコンに保存されます。途中で閉じても、続きから発行できます。<br>
+  <div class="hint">発行リストはこのパソコンのブラウザに保存されます。途中で閉じても、続きから発行できます。<br>
   配布先・区分・利用者数・メール制限・割引・メモは、この表の中で直接直せます（検定・受検日を変えるときは、行を削除して追加し直してください）。<br>
-  営業部のツールなどでコードが決まっている場合は、「コード」欄に入力してください。コードを縦に並べてコピーし、1行目の欄に貼り付けると、上から順に入ります。</div>
+  コードが決まっている場合は、「コード」欄に入力してください。コードを縦に並べてコピーし、1行目の欄に貼り付けると、上から順に入ります。</div>
   <div class="tablewrap" style="margin-top:8px"><table id="cartTable"></table></div>
   <div class="actions">
     <button class="btn sub" id="btnClearCart">リストを空にする</button>
-    <button class="btn" id="btnIssue">まとめて発行して確認を依頼する</button>
+    <button class="btn" id="btnIssue">発行してCSVをダウンロード</button>
   </div>
   <div id="cartMsg" class="msg"></div>
   <div class="result" id="result" style="display:none"></div>
 </section>
-
-<!-- 一覧 -->
-<section id="tab-ledger">
-  <h2>発行済み一覧・確認状況</h2>
-  <div class="toolbar">
-    <select id="lStatus">
-      <option value="active">すべて(取下げ除く)</option>
-      <option value="wait" title="確認待ち・差し戻し・削除待ちなど、誰かの対応が必要なもの">承認待ち</option>
-      <option value="done">確定</option>
-      <option value="gone">取下げ</option>
-    </select>
-    <select id="lExam"><option value="">すべての検定</option></select>
-    <input type="search" id="lSearch" placeholder="コード・組織名・メモなどで検索">
-    <button class="btn sub" id="btnReload">最新にする</button>
-    <button class="btn sub" id="btnCsv">台帳CSV（Excel用）</button>
-    <button class="btn" id="btnImportCsv">取り込み用CSV（表示中の確定分）</button>
-  </div>
-  <div class="hint" id="lCount"></div>
-  <div id="lMsg" class="msg"></div>
-  <div class="tablewrap"><table id="lTable"></table></div>
-</section>
-
-<!-- 設定 -->
-<section id="tab-settings">
-  <h2>設定</h2>
-  <p class="hint">管理者が最初に一度だけ設定します。ふだん使う人は触らなくて大丈夫です。</p>
-  <div class="grid">
-    <label for="sApi">API の URL</label>
-    <div><input id="sApi" placeholder="例）https://api.github.com"><div class="hint">GHES は https://ホスト名/api/v3 、github.com は https://api.github.com</div></div>
-
-    <label for="sOwner">オーナー（組織名）</label>
-    <div><input id="sOwner" placeholder="例）learning-support"></div>
-
-    <label for="sRepo">リポジトリ名</label>
-    <div><input id="sRepo" placeholder="例）coupon-issuer"></div>
-
-    <label for="sBranch">ブランチ</label>
-    <div><input id="sBranch" placeholder="例）main"></div>
-
-    <label for="sDir">クーポンを置くフォルダ</label>
-    <div><input id="sDir" placeholder="例）coupons"><div class="hint">1クーポン＝1ファイルで「フォルダ/発行年/コード.json」に保存します</div></div>
-
-    <label for="sConfig">選択肢の設定ファイル</label>
-    <div><input id="sConfig" placeholder="例）coupons/config.json"><div class="hint">検定・区分・割引の選択肢。無ければツール内の初期値を使います</div></div>
-
-    <label for="sToken">個人アクセストークン</label>
-    <div><input id="sToken" type="password" placeholder="例）github_pat_..."><div class="hint">このパソコンのブラウザにだけ保存されます。リポジトリの読み書きと Pull request の作成・マージ権限が必要です</div></div>
-  </div>
-  <div class="actions"><button class="btn" id="btnSave">保存して接続テスト</button></div>
-  <div id="sMsg" style="margin-top:12px;white-space:pre-wrap"></div>
-</section>
 </main>
-
 <script>
 "use strict";
 /* ============================================================
- * 管理者向け: 部員に配る前にここを書き換えておくと、
- * 部員はトークンを入れるだけで使えます。
+ * 管理者向け：検定・割引・区分の設定
+ * 検定を追加・変更したら、このファイルを保存して配り直してください。
+ *  - products  : 検定の種類。code は大文字の略号（SCB / SCA / SAI）
+ *  - categories: 配布先の区分
+ *  - discounts : 割引。type は percent（%割引）/ fixed_cart（金額割引）、value は割引率(%)か金額(円)
+ *  - exams     : 発行できる検定。id は重ならない名前、round は回次（例 2027#01）、
+ *                dates は受検日（YYYY-MM-DD）、expires は有効期限日（最も早い受検日より前）
  * ============================================================ */
-const DEFAULT_SETTINGS = {
-  api: "",              // 例 "https://api.github.com" / "https://github.example.co.jp/api/v3"
-  owner: "",
-  repo: "",
-  branch: "main",
-  dir: "coupons",
-  config: "coupons/config.json",
+const CONFIG = {
+  "products": [
+    {
+      "code": "SCB",
+      "label": "クラウド検定ベーシック"
+    },
+    {
+      "code": "SCA",
+      "label": "クラウド検定アドバンス"
+    },
+    {
+      "code": "SAI",
+      "label": "AI検定"
+    }
+  ],
+  "categories": [
+    {
+      "code": "biz",
+      "label": "企業"
+    },
+    {
+      "code": "ptn",
+      "label": "パートナー企業"
+    },
+    {
+      "code": "grp",
+      "label": "グループ企業"
+    },
+    {
+      "code": "usr",
+      "label": "個人"
+    },
+    {
+      "code": "edu",
+      "label": "教育機関"
+    }
+  ],
+  "discounts": [
+    {
+      "label": "受験料 100%割引",
+      "type": "percent",
+      "value": 100
+    },
+    {
+      "label": "受験料 20%割引",
+      "type": "percent",
+      "value": 20
+    },
+    {
+      "label": "受験料 3,000円引き",
+      "type": "fixed_cart",
+      "value": 3000
+    }
+  ],
+  "randomLength": 8,
+  "randomChars": "abcdefghjkmnpqrstuvwxyz23456789",
+  "exams": [
+    {
+      "id": "2027-01-scb",
+      "name": "クラウド検定ベーシック 2027#01",
+      "product": "SCB",
+      "dates": [
+        "2027-01-22",
+        "2027-01-23"
+      ],
+      "expires": "2027-01-16",
+      "round": "2027#01"
+    },
+    {
+      "id": "2027-01-sai",
+      "name": "AI検定 2027#01",
+      "product": "SAI",
+      "dates": [
+        "2027-01-22",
+        "2027-01-23"
+      ],
+      "expires": "2027-01-16",
+      "round": "2027#01"
+    }
+  ]
 };
-
-// config.json が無いときの選択肢
-const DEFAULT_CONFIG = {
-  products: [
-    { code: "scb", label: "クラウド検定ベーシック" },
-    { code: "sca", label: "クラウド検定アドバンス" },
-    { code: "sai", label: "AI検定" },
-  ],
-  categories: [
-    { code: "biz", label: "企業" },
-    { code: "ptn", label: "パートナー企業" },
-    { code: "grp", label: "グループ企業" },
-    { code: "usr", label: "個人" },
-    { code: "edu", label: "教育機関" },
-  ],
-  // type: percent（パーセント割引） / fixed_cart（金額割引）。value は割引率(%) または割引金額(円)
-  discounts: [
-    { label: "受験料 100%割引", type: "percent", value: 100 },
-    { label: "受験料 20%割引", type: "percent", value: 20 },
-    { label: "受験料 3,000円引き", type: "fixed_cart", value: 3000 },
-  ],
-  // 登録済みの検定（config.json の exams で管理）。期限日（expires）は最も早い受検日より前
-  exams: [],
-  randomLength: 8,
-  // 紛らわしい文字 (0,o,1,l,i) を除いた英小文字＋数字
-  randomChars: "abcdefghjkmnpqrstuvwxyz23456789",
-};
-
-const COLUMNS = ["code","product","exam_date","expires_on","category","issued_at","issued_by",
-  "recipient_org","max_users","email_restriction","discount","discount_type","discount_value","note"];
-
-// 割引の選択肢を { label, type, value } にそろえる（"受験料 50%割引" のような文字だけの旧形式にも対応）
-function normalizeDiscount(d) {
-  if (d && typeof d === "object") return { label: String(d.label ?? ""), type: d.type, value: Number(d.value) };
-  const t = String(d ?? "").normalize("NFKC");
-  let m = t.match(/([\d.]+)\s*%/);           if (m) return { label: String(d), type: "percent", value: +m[1] };
-  m = t.match(/([\d,]+)\s*円/);              if (m) return { label: String(d), type: "fixed_cart", value: +m[1].replace(/,/g, "") };
-  return { label: String(d ?? ""), type: "", value: NaN };
-}
-const discountOf = (label) => (cfg.discounts.find(d => d.label === label) || normalizeDiscount(label));
 
 /* ---------- 小物 ---------- */
 const $ = (id) => document.getElementById(id);
@@ -537,27 +515,48 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const nowIso = () => { const d = new Date(); return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const store = {
   get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-function b64encode(str) {
-  const bytes = new TextEncoder().encode(str); let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
+function showMsg(id, kind, text) {
+  const m = $(id); m.className = "msg " + kind; m.textContent = text;
+  if (kind === "ng" || kind === "ok") m.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
-function b64decode(b64) {
-  const bin = atob(String(b64).replace(/\s/g, ""));
-  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  const old = btn.textContent; btn.textContent = "コピーしました ✓"; setTimeout(() => btn.textContent = old, 1500);
 }
-async function pMap(items, fn, limit = 6) {
-  const out = new Array(items.length); let i = 0;
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); }
-  }));
-  return out;
+function saveFile(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a"); a.href = url; a.download = name; a.style.display = "none";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 3000);
 }
+
+/* ---------- 設定の読み込み ---------- */
+function normalizeDiscount(d) {
+  if (d && typeof d === "object") return { label: String(d.label ?? ""), type: d.type, value: Number(d.value) };
+  const t = String(d ?? "").normalize("NFKC");
+  let m = t.match(/([\d.]+)\s*%/);           if (m) return { label: String(d), type: "percent", value: +m[1] };
+  m = t.match(/([\d,]+)\s*円/);              if (m) return { label: String(d), type: "fixed_cart", value: +m[1].replace(/,/g, "") };
+  return { label: String(d ?? ""), type: "", value: NaN };
+}
+const PCODE = (c) => String(c ?? "").toUpperCase();
+const cfg = {
+  randomLength: 8, randomChars: "abcdefghjkmnpqrstuvwxyz23456789", ...CONFIG,
+  products: (CONFIG.products || []).map(p => ({ ...p, code: PCODE(p.code) })),
+  categories: CONFIG.categories || [],
+  discounts: (CONFIG.discounts || []).map(normalizeDiscount),
+  exams: (CONFIG.exams || []).map(e => ({ ...e, product: PCODE(e.product) })),
+};
+const discountOf = (label) => (cfg.discounts.find(d => d.label === label) || normalizeDiscount(label));
+const productOf = (code) => cfg.products.find(p => PCODE(p.code) === PCODE(code));
+const productLabel = (code) => (productOf(code) || {}).label || PCODE(code);
+const categoryLabel = (code) => (cfg.categories.find(p => p.code === code) || {}).label || code;
+// 検定名（短い形）：「SAI 2027#01」
+const examShort = (e) => e ? `${PCODE(e.product)} ${e.round || ""}`.trim() : "";
 
 /* ---------- コード生成・組織名 ---------- */
 function randomString(len, chars) {
@@ -571,239 +570,14 @@ function randomString(len, chars) {
 const datePart = (iso) => { const [y, m, d] = iso.split("-"); return y.slice(2) + m + d; };
 const buildCode = (product, isoDate, category) =>
   `${String(product).toLowerCase()}${datePart(isoDate)}-${category}-${randomString(cfg.randomLength, cfg.randomChars)}`;
-// (株)・（株）・㈱ を「株式会社」に置き換える（保存する値にも使う）
 const fixOrgName = (s) => String(s ?? "").replace(/[(（]\s*株\s*[)）]|㈱/g, "株式会社").trim();
-// 組織名の表記ゆれ（(株)/株式会社・全角/半角・空白・大文字小文字）を吸収して比較する
 const normOrg = (s) => fixOrgName(String(s ?? "").normalize("NFKC")).replace(/\s+/g, "").toLowerCase();
-// 検定の種類は大文字の略号（SCB / SCA / SAI）で保存する。古いデータの小文字とも同じものとして扱う
-const PCODE = (c) => String(c ?? "").toUpperCase();
-const productOf = (code) => cfg.products.find(p => PCODE(p.code) === PCODE(code));
-const productLabel = (code) => (productOf(code) || {}).label || PCODE(code);
-const categoryLabel = (code) => (cfg.categories.find(p => p.code === code) || {}).label || code;
-
-/* ---------- GitHub API ---------- */
-class GitHub {
-  constructor(s) { this.s = s; this.base = s.api.replace(/\/+$/, ""); this.repo = `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}`; }
-  async call(method, path, body, okStatuses = []) {
-    const r = await fetch(this.base + path, {
-      method, cache: "no-store",
-      headers: { "Authorization": `Bearer ${this.s.token}`, "Accept": "application/vnd.github+json",
-                 ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!r.ok && !okStatuses.includes(r.status)) {
-      let detail = ""; try { detail = (await r.json()).message || ""; } catch {}
-      let hint = "";
-      if (r.status === 403 && /not accessible by personal access token/i.test(detail))
-        hint = "\n→ トークンの権限が足りません。「Contents」と「Pull requests」を両方「Read and write」にしてください。";
-      const e = new Error(`GitHub への ${method} が失敗しました（${r.status}）${detail ? "：" + detail : ""}${hint}`);
-      e.status = r.status; throw e;
-    }
-    if (r.status === 204) return null;
-    try { return await r.json(); } catch { return null; }
-  }
-  path(p) { return p.split("/").map(encodeURIComponent).join("/"); }
-  user() { return this.call("GET", "/user"); }
-  repoInfo() { return this.call("GET", this.repo); }
-  async readFile(p, ref) {
-    const j = await this.call("GET", `${this.repo}/contents/${this.path(p)}?ref=${encodeURIComponent(ref)}`, null, [404]);
-    if (!j || j.message === "Not Found" || j.content === undefined) return null;
-    return { text: b64decode(j.content), sha: j.sha };
-  }
-  async headSha(branch) { return (await this.call("GET", `${this.repo}/git/ref/heads/${this.path(branch)}`)).object.sha; }
-  createBranch(name, sha) { return this.call("POST", `${this.repo}/git/refs`, { ref: `refs/heads/${name}`, sha }); }
-  deleteBranch(name) { return this.call("DELETE", `${this.repo}/git/refs/heads/${this.path(name)}`, null, [404, 422]); }
-  // GraphQL の URL：https://api.github.com → https://api.github.com/graphql、GHES の https://ホスト/api/v3 → https://ホスト/api/graphql
-  graphqlUrl() { return /\/api\/v3$/.test(this.base) ? this.base.replace(/\/api\/v3$/, "/api/graphql") : this.base + "/graphql"; }
-  async graphql(query, variables) {
-    const r = await fetch(this.graphqlUrl(), {
-      method: "POST", cache: "no-store",
-      headers: { "Authorization": `Bearer ${this.s.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ query, variables }),
-    });
-    let j = null; try { j = await r.json(); } catch {}
-    if (!r.ok || j?.errors?.length) {
-      const detail = j?.errors?.map(x => x.message).join(" / ") || j?.message || "";
-      const e = new Error(`GitHub（GraphQL）への書き込みが失敗しました（${r.status}）${detail ? "：" + detail : ""}`); e.status = r.status; throw e;
-    }
-    return j.data;
-  }
-  // ブランチにコミットを1つ作る。createCommitOnBranch で作ったコミットには GitHub が署名する（main の「署名必須」に対応するため）
-  async commitOnBranch(branch, headOid, message, additions = [], deletions = []) {
-    const [owner, repo] = [this.s.owner, this.s.repo];
-    const d = await this.graphql(`mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }`, { input: {
-      branch: { repositoryNameWithOwner: `${owner}/${repo}`, branchName: branch },
-      message: { headline: message },
-      fileChanges: { additions: additions.map(f => ({ path: f.path, contents: b64encode(f.text) })), deletions: deletions.map(path => ({ path })) },
-      expectedHeadOid: headOid,
-    } });
-    return d.createCommitOnBranch.commit.oid;
-  }
-  async commitFiles(branch, files, message) {   // 複数ファイルを1コミットで新しいブランチに入れる
-    const head = await this.headSha(this.s.branch);
-    await this.createBranch(branch, head);
-    try { await this.commitOnBranch(branch, head, message, files); }
-    catch (e) { await this.deleteBranch(branch).catch(() => {}); throw e; }
-  }
-  async deleteFile(p, sha, branch, message) {   // ブランチ上のファイルを1つ消すコミットを作る
-    await this.commitOnBranch(branch, await this.headSha(branch), message, [], [p]);
-  }
-  tree(branch) { return this.call("GET", `${this.repo}/git/trees/${this.path(branch)}?recursive=1`); }
-  async blob(sha) { return b64decode((await this.call("GET", `${this.repo}/git/blobs/${sha}`)).content); }
-  async pulls(state, pages = 10) {
-    const all = [];
-    for (let page = 1; page <= pages; page++) {
-      const list = await this.call("GET", `${this.repo}/pulls?state=${state}&base=${encodeURIComponent(this.s.branch)}&per_page=100&page=${page}&sort=updated&direction=desc`);
-      all.push(...list); if (list.length < 100) break;
-    }
-    return all;
-  }
-  createPull(title, head, body) { return this.call("POST", `${this.repo}/pulls`, { title, head, base: this.s.branch, body }); }
-  closePull(n) { return this.call("PATCH", `${this.repo}/pulls/${n}`, { state: "closed" }); }
-  reviews(n) { return this.call("GET", `${this.repo}/pulls/${n}/reviews?per_page=100`); }
-}
-
-/* ---------- 状態 ---------- */
-let settings = { ...DEFAULT_SETTINGS, ...store.get("coupon.settings", {}) };
-// このブラウザに設定（オーナー・リポジトリ・トークン）が保存されているか。保存がなければ接続を試すまでもない
-const hasSavedSettings = () => { const s = store.get("coupon.settings", null); return !!(s && s.owner && s.repo && s.token); };
-function updateNoSettings() { document.body.classList.toggle("nosettings-hidden", hasSavedSettings()); }
-let gh = null, cfg = DEFAULT_CONFIG, me = null;   // me = { login, label }
-let records = [];                                 // 一覧（確定・確認待ち・削除確認待ち・取り下げ）
-
-/* ---------- PR 本文 ---------- */
-const MARK = /<!-- coupon-data:([A-Za-z0-9+/=]+) -->/;
-const cell = (v) => String(v ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
-const REVIEW_GUIDE = `### 確認者の方へ\n- 問題なければ「Files changed」→「Review changes」→ **Approve** を選んで送信してください。\n` +
-  `- 誤りがあれば **Request changes** を選び、どの行が違うかコメントしてください。\n` +
-  `- マージは発行者が行います（確認者はマージしないでください）。\n\n`;
-const ISSUER_GUIDE = `### 発行者の方へ\n- 承認されたら、この画面の下の「**Squash and merge**」→「Confirm squash and merge」でマージ（確定）し、速やかに「クーポン登録ツール」から登録作業を実施してください。\n\n`;
-const marker = (obj) => `<!-- coupon-data:${b64encode(JSON.stringify(obj))} -->`;
-function prBodyIssue(recs) {
-  const r0 = recs[0];
-  return `## 🎫 クーポン発行の確認依頼（${recs.length}件）\n\n依頼内容（メール・チャットなど）と見比べて確認してください。\n\n` +
-    `- 発行者：${cell(r0.issued_by)}　発行日時：${cell(r0.issued_at)}\n` +
-    (recs.some(r => r.code_source === "specified")
-      ? `- 📌指定 の付いたコードは、営業部のツールなどで作成済みのコードです。依頼のコードと一致しているかも確認してください。\n` : "") + `\n` +
-    `| # | コード | 検定 | 受検日 | 有効期限日 | 配布先（組織名） | 区分 | 利用者数 | メール制限 | 割引内容 | メモ |\n|---|---|---|---|---|---|---|---|---|---|---|\n` +
-    recs.map((r, i) => `| ${i + 1} | \`${r.code}\`${r.code_source === "specified" ? " 📌指定" : ""} | ${cell(productLabel(r.product))} | ${r.exam_date} | ${cell(r.expires_on || "-")} | ${cell(r.recipient_org)} | ` +
-      `${cell(categoryLabel(r.category))} | ${cell(r.max_users ? r.max_users + "名" : "-")} | ${cell(r.email_restriction || "-")} | ${cell(r.discount)} | ${cell(r.note || "-")} |`).join("\n") +
-    `\n\n${REVIEW_GUIDE}${ISSUER_GUIDE}${marker({ kind: "issue", records: recs })}`;
-}
-function prBodyDelete(rec, reason) {
-  const rows = [["コード", "`" + rec.code + "`"], ["検定", productLabel(rec.product)], ["区分", categoryLabel(rec.category)],
-    ["受検日", rec.exam_date], ["有効期限日", rec.expires_on || "-"], ["配布先（組織名）", rec.recipient_org],
-    ["利用者数", rec.max_users ? rec.max_users + "名" : "-"], ["メール制限", rec.email_restriction || "-"],
-    ["割引内容", rec.discount], ["メモ", rec.note || "-"], ["発行者", rec.issued_by], ["発行日時", rec.issued_at], ["削除申請者", rec.deleted_by]];
-  return `## 🗑 クーポン削除の確認依頼\n\n**削除理由：** ${cell(reason)}\n\n| 項目 | 内容 |\n|---|---|\n` +
-    rows.map(([k, v]) => `| ${k} | ${cell(v)} |`).join("\n") + `\n\n${REVIEW_GUIDE}${marker({ kind: "delete", records: [rec], reason })}`;
-}
-function parsePr(pr) {
-  const m = (pr.body || "").match(MARK); if (!m) return null;
-  try {
-    const d = JSON.parse(b64decode(m[1]));
-    d.records = d.records || (d.record ? [d.record] : []);   // 1件ずつだった旧形式にも対応
-    return d;
-  } catch { return null; }
-}
-function reviewState(pr, reviews) {
-  const latest = {};
-  for (const r of reviews) {
-    if (r.user?.login === pr.user?.login) continue;               // 作成者自身のレビューは数えない
-    if (["APPROVED","CHANGES_REQUESTED","DISMISSED"].includes(r.state)) latest[r.user.login] = r.state;
-  }
-  const approvers = Object.keys(latest).filter(k => latest[k] === "APPROVED");
-  const changers  = Object.keys(latest).filter(k => latest[k] === "CHANGES_REQUESTED");
-  return { approved: approvers.length > 0 && changers.length === 0, approvers, changers };
-}
-
-/* ---------- 一覧の読み込み ---------- */
-/* ---------- 検定ごとのまとまり ---------- */
-const UNASSIGNED = "_unassigned";
-// クーポンがどの検定に属するか（記録の exam_id → 保存フォルダ → 検定なし）
-function examIdOf(r) {
-  if (r.exam_id) return r.exam_id;
-  if (r._folder && !/^\d{4}$/.test(r._folder)) return r._folder;
-  return UNASSIGNED;
-}
-// 検定名（保存用の短い形）：「SAI 2027#01」（種類の略号 + 回次）
-const examShort = (e) => e ? `${PCODE(e.product)} ${e.round || ""}`.trim() : "";
-function examName(id) {
-  if (id === UNASSIGNED) return "検定なし（試験データなど）";
-  const e = (cfg.exams || []).find(x => x.id === id);
-  return e ? (e.round ? examShort(e) : (e.name || id)) : id;
-}
-async function loadRecords() {
-  const [tree, open, closed] = await Promise.all([gh.tree(settings.branch), gh.pulls("open"), gh.pulls("closed", 1)]);
-  if (tree.truncated) console.warn("tree truncated");
-  // クーポンは「フォルダ/検定id/コード.json」（以前の「フォルダ/発行年/コード.json」も読む）。_exports は除く
-  const re = new RegExp(`^${settings.dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?!_exports/)[^/]+/[^/]+\\.json$`);
-  const files = tree.tree.filter(t => t.type === "blob" && re.test(t.path));
-  // ファイルの中身は変わらない（sha が同じなら同じ内容）ので、ブラウザに覚えておいて通信を減らす
-  const recs = await pMap(files, async (f) => {
-    const key = "coupon.blob:" + f.sha;
-    let rec = store.get(key, null);
-    if (!rec) { rec = JSON.parse(await gh.blob(f.sha)); store.set(key, rec); }
-    return { ...rec, _path: f.path, _sha: f.sha, _folder: f.path.split("/").slice(-2, -1)[0], status: "done" };
-  });
-  const byCode = new Map(recs.map(r => [r.code, r]));
-  const openReviews = await pMap(open, pr => gh.reviews(pr.number), 4);
-  open.forEach((pr, i) => {
-    const d = parsePr(pr); if (!d) return;
-    const rs = reviewState(pr, openReviews[i] || []);
-    for (const rec of d.records) {
-      if (d.kind === "issue" && !byCode.has(rec.code)) {
-        byCode.set(rec.code, { ...rec, status: rs.changers.length ? "chg" : "wait", pr, rs, prCount: d.records.length });
-      } else if (d.kind === "delete" && byCode.has(rec.code)) {
-        Object.assign(byCode.get(rec.code), { status: "del", pr, rs, reason: d.reason, prCount: d.records.length });
-      }
-    }
-  });
-  for (const pr of closed) {
-    if (pr.merged_at) continue;
-    const d = parsePr(pr);
-    if (d && d.kind === "issue") for (const rec of d.records)
-      if (!byCode.has(rec.code)) byCode.set(rec.code, { ...rec, status: "gone", pr, prCount: d.records.length });
-  }
-  records = [...byCode.values()].sort((a, b) => String(b.issued_at).localeCompare(String(a.issued_at)));
-  const waits = new Set(records.filter(r => r.pr && r.pr.user?.login === me.login && ["wait","chg","del"].includes(r.status)).map(r => r.pr.number)).size;
-  $("waitBadge").style.display = waits ? "inline" : "none"; $("waitBadge").textContent = waits;
-  return records;
-}
-
-/* ---------- 重複チェック ---------- */
-// 同じ「受検日・組織・検定」は1枚だけ（取り下げ済みは数えない）
 const dupKey = (r) => `${r.exam_date}|${PCODE(r.product)}|${normOrg(r.recipient_org)}`;
-function findDuplicate(rec, statuses = ["done", "wait", "chg", "del"]) {
-  const key = normOrg(rec.recipient_org);
-  return records.find(r => statuses.includes(r.status) && (!rec.code || r.code !== rec.code) && r.exam_date === rec.exam_date &&
-    PCODE(r.product) === PCODE(rec.product) && normOrg(r.recipient_org) === key);
-}
-const STATUS_TEXT = { done: "確定", wait: "確認待ち", chg: "差し戻し", del: "削除確認待ち", gone: "取り下げ" };
-function duplicateMessage(dup, rec) {
-  return `${rec.exam_date} 受検・「${rec.recipient_org}」宛ての${productLabel(rec.product)}のクーポンはすでにあるため、発行できません。\n` +
-    `（${dup.issued_at} に ${dup.issued_by} さんが発行：${dup.code}／状態：${STATUS_TEXT[dup.status]}）\n` +
-    `受検日・組織名・検定に間違いがないか確認してください。`;
-}
+const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/;
 
-/* ---------- 発行 ---------- */
-function showMsg(id, kind, text) {
-  const m = $(id); m.className = "msg " + kind; m.textContent = text;
-  if (kind === "ng" || kind === "ok") m.scrollIntoView({ block: "nearest", behavior: "smooth" });
-}
-const MAX_PER_PR = 50;
-let cart = store.get("coupon.cart", []);
-const saveCart = () => store.set("coupon.cart", cart);
-
-// 入力欄（受検日・配布先）の行
-// 登録済みの検定（config.json の exams）
+/* ---------- 検定 ---------- */
 const WEEK = "日月火水木金土";
 const dateLabel = (iso) => { const d = new Date(iso + "T00:00:00"); return `${iso.replace(/-/g, "/")}（${WEEK[d.getDay()]}）`; };
-function activeExams() {   // 期限日がまだ来ていて、今日以降の受検日が残っている検定だけ
-  const today = ymd(new Date());
-  return (cfg.exams || []).filter(e => e && e.product && Array.isArray(e.dates) && e.expires >= today && e.dates.some(d => d >= today))
-    .sort((a, b) => [...a.dates].sort()[0].localeCompare([...b.dates].sort()[0]));
-}
 function examProblems(e) {
   const p = [];
   if (!e.id) p.push("id がありません");
@@ -814,18 +588,17 @@ function examProblems(e) {
   else if (Array.isArray(e.dates) && e.dates.length && e.expires >= [...e.dates].sort()[0]) p.push("expires（期限日）は最も早い受検日より前にしてください");
   return p;
 }
+function activeExams() {   // 期限日がまだ来ていて、今日以降の受検日が残っている検定だけ
+  const today = ymd(new Date());
+  return cfg.exams.filter(e => e && e.product && Array.isArray(e.dates) && e.expires >= today && e.dates.some(d => d >= today) && !examProblems(e).length)
+    .sort((a, b) => [...a.dates].sort()[0].localeCompare([...b.dates].sort()[0]));
+}
 function renderExamOptions() {
-  const keep = $("fExam").value;
   const list = activeExams();
   $("fExam").innerHTML = list.length
     ? `<option value="">選択してください</option>` + list.map(e => `<option value="${esc(e.id)}">${esc(e.name || productLabel(e.product))}</option>`).join("")
-    : `<option value="">${me ? "登録済みの検定がありません" : !hasSavedSettings() ? "設定がないため読み込めません" : "GitHub に未接続のため読み込めません"}</option>`;
-  if (keep && list.some(e => e.id === keep)) $("fExam").value = keep;
-  if (!list.length) $("examHint").innerHTML = !hasSavedSettings()
-    ? `<span class="ngtext">このブラウザに設定が保存されていないため、検定を読み込めません。「設定」タブで入力してください</span>`
-    : !me
-    ? `<span class="ngtext">GitHub に接続できていないため、検定を読み込めません。「設定」タブでトークンなどを確認してください</span>`
-    : `<span class="ngtext">発行できる検定が登録されていません。管理者に config.json への登録を依頼してください</span>`;
+    : `<option value="">発行できる検定がありません</option>`;
+  if (!list.length) $("examHint").innerHTML = `<span class="ngtext">発行できる検定が登録されていません（期限が過ぎた検定は出ません）。管理者に、このファイルの設定（CONFIG）への登録を依頼してください</span>`;
   applyExam();
 }
 function applyExam() {
@@ -833,7 +606,6 @@ function applyExam() {
   const today = ymd(new Date());
   $("fProduct").innerHTML = e ? `<option value="${esc(e.product)}">${esc(e.product)}</option>` : "";
   $("fExpires").value = e ? e.expires : "";
-  // 取り込み先では期限日の 0:00 で失効するため、時刻まで明示する（データは日付のみ）
   $("expiresView").textContent = e ? `${dateLabel(e.expires)} 0:00まで` : "—";
   $("dateList").innerHTML = e
     ? [...e.dates].sort().map(d => d < today
@@ -842,455 +614,6 @@ function applyExam() {
     : `<span class="hint">検定を選ぶと表示されます</span>`;
   document.querySelectorAll(".fDateChk").forEach(c => c.addEventListener("change", updatePreview));
   updatePreview();
-}
-function addOrgRow(name = "", category = "", users = "") {
-  const d = document.createElement("div"); d.className = "row";
-  d.innerHTML = `<input class="fOrg" placeholder="例）株式会社サンプル"><select class="fCategory">${
-    cfg.categories.map(c => `<option value="${esc(c.code)}">${esc(c.label)}（${esc(c.code)}）</option>`).join("")}</select>` +
-    `<input class="fUsers" type="number" min="1" step="1" placeholder="人数"><span class="unit">名</span>` +
-    `<input class="fEmail" placeholder="メール制限（任意）">` +
-    `<button type="button" class="x" title="この配布先を消す">×</button>`;
-  const inp = d.querySelector(".fOrg"), sel = d.querySelector("select");
-  inp.value = name; if (category) sel.value = category;
-  if (users) d.querySelector(".fUsers").value = users;
-  inp.addEventListener("blur", () => { inp.value = fixOrgName(inp.value); updateNoteHint(); });
-  sel.addEventListener("input", updatePreview);
-  // 複数行を貼り付けたら行ごとに分ける
-  inp.addEventListener("paste", (e) => {
-    const t = (e.clipboardData || window.clipboardData).getData("text");
-    // 「組織名」または「組織名<Tab>利用者数」の行
-    const lines = t.split(/\r?\n/).map(x => x.split("\t").map(c => c.trim())).filter(c => c[0]);
-    if (lines.length < 2 && !(lines[0] && lines[0].length > 1)) return;
-    e.preventDefault();
-    const num = (v) => { const n = String(v ?? "").normalize("NFKC").replace(/[^0-9]/g, ""); return n ? String(+n) : ""; };
-    inp.value = fixOrgName(lines[0][0]);
-    if (num(lines[0][1])) d.querySelector(".fUsers").value = num(lines[0][1]);
-    let after = d;
-    for (const l of lines.slice(1)) { const nd = addOrgRow(fixOrgName(l[0]), sel.value, num(l[1])); after.after(nd); after = nd; }
-  });
-  d.querySelector(".x").onclick = () => { d.remove(); if (!document.querySelector(".fOrg")) addOrgRow(); };
-  $("orgList").appendChild(d); return d;
-}
-function resetCategoryOptions() {   // 選択肢を読み直したとき、行の区分の選択肢も作り直す
-  document.querySelectorAll("#orgList .row").forEach(row => {
-    const sel = row.querySelector("select"), v = sel.value;
-    sel.innerHTML = cfg.categories.map(c => `<option value="${esc(c.code)}">${esc(c.label)}（${esc(c.code)}）</option>`).join("");
-    if (v) sel.value = v;
-  });
-}
-
-// 発行リストに追加
-function addToCart() {
-  const exam = activeExams().find(x => x.id === $("fExam").value);
-  const product = exam ? exam.product : "", discount = $("fDiscount").value, dc = discountOf(discount);
-  const note = $("fNote").value.trim();
-  const dates = [...new Set([...document.querySelectorAll(".fDateChk:checked")].map(i => i.value))].sort();
-  const orgs = [...document.querySelectorAll("#orgList .row")].map(row => {
-    const inp = row.querySelector(".fOrg"); inp.value = fixOrgName(inp.value);
-    return { org: inp.value, category: row.querySelector("select").value, users: row.querySelector(".fUsers").value.trim(),
-             email: row.querySelector(".fEmail").value.trim() };
-  }).filter(o => o.org);
-  const expires = $("fExpires").value;
-  const errs = [];
-  if (!exam) errs.push("検定を選んでください");
-  else if (examProblems(exam).length) errs.push(`検定「${exam.name}」の登録内容に誤りがあります（${examProblems(exam).join("、")}）。管理者に config.json の修正を依頼してください`);
-  if (exam && !dates.length) errs.push("受検日を1つ以上チェックしてください");
-  const today = ymd(new Date());
-  dates.filter(d => d < today).forEach(d => errs.push(`受検日が過去の日付（${d}）になっています。今日以降の日付を選んでください`));
-  if (!orgs.length) errs.push("配布先（組織名）を1つ以上入れてください");
-  orgs.filter(o => !cfg.categories.some(c => c.code === o.category)).forEach(o => errs.push(`「${o.org}」の区分を選んでください`));
-  orgs.filter(o => !/^[1-9][0-9]*$/.test(o.users)).forEach(o => errs.push(`「${o.org}」の利用者数を 1 以上の整数で入れてください`));
-  if (!["percent", "fixed_cart"].includes(dc.type) || !(dc.value > 0)) errs.push(`割引内容「${discount}」の割引区分・割引値が設定されていません（config.json を確認してください）`);
-  if (!exam) { /* 検定を選ぶと期限日が決まるので、ここでは確認しない */ }
-  else if (!expires) errs.push("有効期限日を入れてください");
-  else if (expires < today) errs.push(`有効期限日が過去の日付（${expires}）になっています`);
-  // クーポンを使えるのは申込期間中（受検日より前）なので、有効期限日は最も早い受検日の前日まで
-  else if (dates.length && expires >= dates[0]) errs.push(`有効期限日（${expires}）が受検日（${dates[0]}）と同じか後になっています。クーポンは申込期間中に使うものなので、受検日より前の日付にしてください`);
-  const seen = new Set();
-  orgs.forEach(o => { const k = normOrg(o.org); if (seen.has(k)) errs.push(`配布先「${o.org}」が2回入っています`); seen.add(k); });
-  if (errs.length) { showMsg("msg", "ng", [...new Set(errs)].join("\n")); return; }
-
-  const inCart = new Set(cart.map(dupKey));
-  let added = 0; const skipped = [];
-  for (const date of dates) for (const o of orgs) {
-    const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), exam_id: exam.id, exam_name: examShort(exam), product: PCODE(product), exam_date: date,
-      category: o.category, recipient_org: o.org, max_users: +o.users, email_restriction: o.email, expires_on: expires,
-      discount, discount_type: dc.type, discount_value: dc.value,
-      note: note || `${examShort(exam)} - ${o.org}` };   // メモが空欄なら「検定名 - 配布先名」
-    if (inCart.has(dupKey(item))) { skipped.push(`${date} ${o.org}`); continue; }
-    inCart.add(dupKey(item)); cart.push(item); added++;
-  }
-  saveCart(); renderCart();
-  if (me) loadRecords().then(renderCart).catch(() => {});   // 最新の発行状況で重複を確認し直す
-  showMsg("msg", added ? "ok" : "ng",
-    (added ? `発行リストに ${added} 件追加しました（${productLabel(product)}：受検日 ${dates.length} 日 × 配布先 ${orgs.length} 件）。` : "追加できるものがありませんでした。") +
-    (skipped.length ? `\n次のものはすでにリストにあるため追加していません：${skipped.join("、")}` : "") +
-    (added ? "\n続けて別の検定を追加することもできます。終わったら下の「まとめて発行」を押してください。" : ""));
-  $("result").style.display = "none";
-}
-
-// 発行リストの表示（発行済み・確認待ちと重なるものは赤く表示）
-// 指定コードに使える文字：英数字・ハイフン・アンダースコア（3〜64文字。ファイル名にも使うため）
-const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/;
-function cartIssues() {
-  const today = ymd(new Date());
-  const counts = {};
-  cart.forEach(it => { if (it.code) counts[it.code.toLowerCase()] = (counts[it.code.toLowerCase()] || 0) + 1; });
-  const existing = new Map(records.filter(r => r.status !== "gone").map(r => [String(r.code).toLowerCase(), r]));
-  return cart.map(it => {
-    if (it.code) {
-      if (!CODE_RE.test(it.code)) return `指定コードに使えない文字があります（英数字・ - ・ _ で3〜64文字）`;
-      if (counts[it.code.toLowerCase()] > 1) return `指定コードがリスト内で重複しています`;
-      const ex = existing.get(it.code.toLowerCase());
-      if (ex) return `指定コードは発行済みです（${ex.recipient_org}／${STATUS_TEXT[ex.status]}）`;
-    }
-    if (it.exam_date < today) return `受検日が過去です`;
-    if (!cfg.categories.some(c => c.code === it.category)) return `区分が選ばれていません`;
-    if (!it.expires_on || !it.max_users) return `有効期限日・利用者数がありません（削除して追加し直してください）`;
-    if (it.expires_on >= it.exam_date) return `有効期限日が受検日と同じか後です（受検日より前にしてください）`;
-    if (!it.discount_type || !(it.discount_value > 0)) return `割引区分・割引値がありません（削除して追加し直してください）`;
-    const dup = me ? findDuplicate(it) : null;
-    return dup ? `発行済みあり：${dup.code}（${STATUS_TEXT[dup.status]}）` : "";
-  });
-}
-// 発行リストの中で直接直せる欄
-const ed = (it, f, cls, extra = "") => `<input class="cartEdit ${cls}" data-id="${esc(it.id)}" data-f="${f}" value="${esc(it[f] ?? "")}" ${extra}>`;
-const defaultNote = (it, org = it.recipient_org) => `${it.exam_name || productLabel(it.product)} - ${org}`;
-function editCartItem(it, f, raw) {
-  const v = String(raw ?? "").trim();
-  if (f === "recipient_org") {
-    const org = fixOrgName(v);
-    if (!org) return "配布先（組織名）は空にできません";
-    const after = { ...it, recipient_org: org };
-    if (cart.some(x => x.id !== it.id && dupKey(x) === dupKey(after))) return `「${org}」は同じ検定・受検日ですでにリストにあります`;
-    if (it.note === defaultNote(it)) it.note = defaultNote(it, org);   // メモが自動のままなら配布先名も合わせる
-    it.recipient_org = org;
-  } else if (f === "max_users") {
-    const n = v.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
-    if (!/^[1-9][0-9]*$/.test(n)) return "利用者数は 1 以上の整数で入れてください";
-    it.max_users = +n;
-  } else if (f === "category") {
-    if (!cfg.categories.some(c => c.code === v)) return "区分を選んでください";
-    it.category = v;
-  } else if (f === "discount") {
-    const dc = discountOf(v);
-    if (!["percent", "fixed_cart"].includes(dc.type) || !(dc.value > 0)) return `割引内容「${v}」の割引区分・割引値が設定されていません`;
-    Object.assign(it, { discount: v, discount_type: dc.type, discount_value: dc.value });
-  } else if (f === "email_restriction") it.email_restriction = v;
-  else if (f === "note") it.note = v || defaultNote(it);   // 空にしたら「検定名 - 配布先名」に戻す
-  return "";
-}
-function renderCart() {
-  const issues = cartIssues();
-  $("cartTitle").textContent = `2. 発行リスト（${cart.length} 件）`;
-  $("btnIssue").textContent = cart.length ? `まとめて発行して確認を依頼する（${cart.length} 件）` : "まとめて発行して確認を依頼する";
-  $("btnIssue").disabled = !cart.length;
-  if (!cart.length) { $("cartTable").innerHTML = `<tbody><tr><td class="hint">まだありません。上で入力して「発行リストに追加」を押してください。</td></tr></tbody>`; return; }
-  $("cartTable").innerHTML = `<thead><tr><th>#</th><th>コード（指定がある場合）</th><th>チェック</th><th></th><th>検定</th><th>受検日</th><th>有効期限日</th><th>配布先</th><th>区分</th><th>利用者数</th><th>メール制限</th><th>割引</th><th>メモ</th></tr></thead><tbody>` +
-    cart.map((it, i) => `<tr class="${issues[i] ? "dup" : ""}"><td>${i + 1}</td>` +
-      `<td><input class="cartCode" data-id="${esc(it.id)}" value="${esc(it.code || "")}" placeholder="空欄なら自動生成"></td>` +
-      `<td>${issues[i] ? `<span class="ngtext">⚠ ${esc(issues[i])}</span>` : `<span class="oktext">OK</span>`}</td>` +
-      `<td><button class="btn sm warn" data-rm="${esc(it.id)}">削除</button></td>` +
-      `<td>${esc(productLabel(it.product))}</td>` +
-      `<td class="nw">${esc(it.exam_date)}</td><td class="nw">${esc(it.expires_on || "")}</td>` +
-      `<td>${ed(it, "recipient_org", "org")}</td>` +
-      `<td><select class="cartEdit" data-id="${esc(it.id)}" data-f="category">${cfg.categories.map(c => `<option value="${esc(c.code)}"${c.code === it.category ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></td>` +
-      `<td class="nw">${ed(it, "max_users", "users", "inputmode=\"numeric\"")} 名</td>` +
-      `<td>${ed(it, "email_restriction", "email", "placeholder=\"（なし）\"")}</td>` +
-      `<td><select class="cartEdit" data-id="${esc(it.id)}" data-f="discount">${[...new Set([it.discount, ...cfg.discounts.map(d => d.label)])].map(l => `<option${l === it.discount ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></td>` +
-      `<td>${ed(it, "note", "note", `title="${esc(it.note)}"`)}</td></tr>`).join("") + "</tbody>";
-}
-
-// まとめて発行（1つの PR）
-async function issueBatch() {
-  if (!cart.length) return;
-  if (cart.length > MAX_PER_PR) { showMsg("cartMsg", "ng", `1回にまとめて発行できるのは ${MAX_PER_PR} 件までです（今は ${cart.length} 件）。リストを減らしてから発行してください。`); return; }
-  const btn = $("btnIssue"); btn.disabled = true; btn.textContent = "発行中…";
-  $("result").style.display = "none";
-  showMsg("cartMsg", "info", "発行して確認依頼を作っています。画面を閉じずにお待ちください…");
-  try {
-    await loadRecords();
-    const issues = cartIssues();
-    if (issues.some(Boolean)) {
-      renderCart();
-      showMsg("cartMsg", "ng", `赤い行（${issues.filter(Boolean).length} 件）は発行できません。「チェック」欄の内容を見て、コードを直すか行を「削除」してから、もう一度発行してください。`);
-      return;
-    }
-    if (!confirm(`${cart.length} 件のクーポンを発行して、確認依頼（PR）を1つ作ります。よろしいですか？`)) { renderCart(); showMsg("cartMsg", "info", "発行を取りやめました。"); return; }
-    const issuedAt = nowIso(), year = issuedAt.slice(0, 4);
-    const used = new Set([...records.map(r => String(r.code).toLowerCase()), ...cart.filter(it => it.code).map(it => it.code.toLowerCase())]);
-    const recs = cart.map(it => {
-      let code = it.code, source = "specified";
-      if (!code) {
-        source = "generated";
-        do { code = buildCode(it.product, it.exam_date, it.category); } while (used.has(code.toLowerCase()));
-        used.add(code.toLowerCase());
-      }
-      return { code, code_source: source, exam_id: it.exam_id || "", exam_name: it.exam_name || "", product: it.product, exam_date: it.exam_date, category: it.category, issued_at: issuedAt,
-        issued_by: me.label, recipient_org: it.recipient_org, max_users: it.max_users, email_restriction: it.email_restriction || "",
-        expires_on: it.expires_on, discount: it.discount, discount_type: it.discount_type,
-        discount_value: it.discount_value, note: it.note };
-    });
-    const branch = `coupon/${issuedAt.replace(/\D/g, "")}-${randomString(4, cfg.randomChars)}`;
-    await gh.commitFiles(branch, recs.map(r => ({ path: `${settings.dir}/${r.exam_id || UNASSIGNED}/${r.code}.json`, text: JSON.stringify(r, null, 2) + "\n" })),
-      `クーポン発行 ${recs.length}件`);
-    let pr;
-    try {
-      pr = await gh.createPull(prTitle(recs), branch, prBodyIssue(recs));
-    } catch (e) { gh.deleteBranch(branch).catch(() => {}); throw e; }
-    cart = []; saveCart(); renderCart();
-    showMsg("cartMsg", "ok", `${recs.length} 件を発行して、確認依頼（PR #${pr.number}）を1つ作りました。`);
-    $("result").innerHTML =
-      `<div class="warnline">⚠ まだお客様に送らないでください。確認者の承認 → 発行者が GitHub で PR をマージ（確定）してから送付します。</div>` +
-      `<table><thead><tr><th>コード</th><th>検定</th><th>受検日</th><th>配布先</th></tr></thead><tbody>` +
-      recs.map(r => `<tr><td><code>${esc(r.code)}</code></td><td>${esc(productLabel(r.product))}</td><td class="nw">${esc(r.exam_date)}</td><td>${esc(r.recipient_org)}</td></tr>`).join("") +
-      `</tbody></table><div style="margin-top:12px"><a class="btn sub" href="${esc(pr.html_url)}" target="_blank" rel="noopener">確認依頼（PR #${pr.number}）を開く</a> ` +
-      `<button class="btn sub" id="btnCopyReq">確認者への依頼文をコピー（Slack用）</button></div>` +
-      `<div class="hint" style="margin-top:6px">貼り付けたら、先頭の「@確認者」を確認をお願いする人のメンションに書き換えてください。</div>`;
-    $("result").style.display = "block";
-    $("btnCopyReq").onclick = () => copy(requestText(recs, pr), $("btnCopyReq"));
-  } catch (e) {
-    showMsg("cartMsg", "ng", "発行できませんでした（コードは作られていません）。発行リストはそのまま残っています。\n" + e.message);
-  } finally {
-    renderCart();
-  }
-}
-// Slack で確認者に送る依頼文
-function requestText(recs, pr) {
-  const uniq = (a) => [...new Set(a)];
-  const list = (a, n) => a.length > n ? `${a.slice(0, n).join("・")} 他${a.length - n}` : a.join("・");
-  const md = (d) => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
-  return `@確認者 さん\n` +
-    `クーポンコード ${recs.length}件発行しました。内容の精査と承認をお願いします。\n` +
-    `・発行コード数：${recs.length}件\n` +
-    `・発行クーポン：${uniq(recs.map(r => productLabel(r.product))).join("・")}\n` +
-    `・受検日：${uniq(recs.map(r => r.exam_date)).sort().map(md).join("・")}\n` +
-    `・対象：${list(uniq(recs.map(r => r.recipient_org)), 2)}\n` +
-    `・確認依頼（PR）：${pr.html_url}`;
-}
-function prTitle(recs) {
-  const uniq = (a) => [...new Set(a)];
-  const prods = uniq(recs.map(r => productLabel(r.product)));
-  const dates = uniq(recs.map(r => r.exam_date)).sort();
-  const orgs = uniq(recs.map(r => r.recipient_org));
-  const list = (a, n) => a.length > n ? `${a.slice(0, n).join("・")} 他${a.length - n}` : a.join("・");
-  return `【発行】${recs.length}件 ${list(prods, 2)} ${list(dates.map(d => d.slice(5).replace("-", "/")), 3)} ${list(orgs, 2)}`;
-}
-async function copy(text, btn) {
-  try { await navigator.clipboard.writeText(text); }
-  catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
-  const old = btn.textContent; btn.textContent = "コピーしました ✓"; setTimeout(() => btn.textContent = old, 1500);
-}
-
-/* ---------- 一覧の操作 ---------- */
-async function withdrawPr(code) {
-  const r = records.find(x => x.code === code); if (!r?.pr) return;
-  const isDel = r.status === "del";
-  const group = records.filter(x => x.pr && x.pr.number === r.pr.number);
-  if (!confirm(isDel ? `「${code}」の削除申請を取り下げますか？（クーポンは確定のまま残ります）`
-                     : `PR #${r.pr.number} の確認依頼（${group.length} 件）をまとめて取り下げますか？\nこれらのコードは使えなくなり、同じ内容で発行し直せるようになります。`)) return;
-  try {
-    await gh.closePull(r.pr.number); await gh.deleteBranch(r.pr.head.ref);
-    let back = false;
-    if (!isDel && confirm(`取り下げた ${group.length} 件を「発行リスト」に戻しますか？\n間違っている行だけ直して（削除して）、もう一度まとめて発行できます。`)) {
-      for (const g of group) cart.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        code: g.code_source === "specified" ? g.code : "", exam_id: g.exam_id || "", exam_name: g.exam_name || "", product: g.product,
-        exam_date: g.exam_date, category: g.category, recipient_org: g.recipient_org, max_users: g.max_users, expires_on: g.expires_on,
-        email_restriction: g.email_restriction || "", discount: g.discount,
-        discount_type: g.discount_type, discount_value: g.discount_value, note: g.note });
-      saveCart(); back = true;
-    }
-    await loadRecords(); renderLedger(); renderCart();
-    showMsg("lMsg", "ok", isDel ? "削除申請を取り下げました。" :
-      back ? `取り下げて、${group.length} 件を発行リストに戻しました。「① クーポンを発行する」タブで直して発行し直してください。` : "確認依頼を取り下げました。必要なら発行し直してください。");
-  } catch (e) { showMsg("lMsg", "ng", "取り下げできませんでした。\n" + e.message); }
-}
-async function requestDelete(code) {
-  const r = records.find(x => x.code === code); if (!r || r.status !== "done") return;
-  const reason = prompt(`クーポン ${code}（${r.recipient_org} / 受検日 ${r.exam_date}）の削除を申請します。\n削除の理由を入れてください（例：組織名の誤り）`);
-  if (reason === null) return;
-  if (!reason.trim()) { alert("削除の理由を入れてください。"); return; }
-  let branch = `delete/${code}-${Date.now().toString(36)}`;
-  try {
-    await gh.createBranch(branch, await gh.headSha(settings.branch));
-    await gh.deleteFile(r._path, r._sha, branch, `クーポン削除: ${code}（${r.recipient_org}）`);
-    const rec = Object.fromEntries(COLUMNS.map(c => [c, r[c]]));
-    rec.deleted_by = me.label;
-    const pr = await gh.createPull(`【削除】${productLabel(r.product)} ${r.exam_date} ${r.recipient_org}`, branch, prBodyDelete(rec, reason.trim()));
-    branch = null;
-    await loadRecords(); renderLedger();
-    showMsg("lMsg", "ok", `削除の確認依頼（PR #${pr.number}）を作りました。承認されたら、GitHub で PR をマージすると削除されます。`);
-  } catch (e) {
-    if (branch) gh.deleteBranch(branch).catch(() => {});
-    showMsg("lMsg", "ng", "削除申請できませんでした。\n" + e.message);
-  }
-}
-
-/* ---------- 一覧の表示 ---------- */
-// 一覧の絞り込み。「確認待ち」は誰かの対応が必要なもの（確認待ち・差し戻し・削除待ち）をまとめる
-const FILTERS = { active: s => s !== "gone", wait: s => s === "wait" || s === "chg" || s === "del", done: s => s === "done", gone: s => s === "gone" };
-// 状態のラベル。PR がある状態は「確認待ち #12」のようにラベル自体を PR へのリンクにする
-const ST_SHORT = { done: "確定", wait: "確認待ち", chg: "差し戻し", del: "削除待ち", gone: "取り下げ" };
-const ICON_EXT = `<svg class="ext" viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-function statusCell(r) {
-  const cls = r.status;
-  let sub = "";
-  // 確定（マージ）はツールではなく GitHub の PR 画面で行う
-  if (r.rs && (r.status === "wait" || r.status === "del") && r.rs.approved) sub = `<span class="okline">✓ 承認 ${esc(r.rs.approvers.join("、"))}</span>` + (r.pr ? `<br>GitHub の PR でマージすると確定` : "");
-  if (r.status === "chg") sub = `修正依頼 ${esc(r.rs.changers.join("、"))}`;
-  if (r.status === "del" && r.reason) sub += `${sub ? "<br>" : ""}理由：${esc(r.reason)}`;
-  const label = r.pr
-    ? `<a class="st ${cls}" href="${esc(r.pr.html_url)}" target="_blank" rel="noopener" title="確認依頼（PR #${r.pr.number}）を GitHub で開く">${ST_SHORT[r.status]}<span class="prno">#${r.pr.number}</span>${ICON_EXT}</a>`
-    : `<span class="st ${cls}">${ST_SHORT[r.status]}</span>`;
-  return label + (sub ? `<div class="sub">${sub}</div>` : "");
-}
-function actionCell(r) {
-  const a = [];
-  const mine = r.pr && r.pr.user?.login === me.login;
-  const many = r.prCount > 1 && r.status !== "del" ? `${r.prCount}件まとめて` : "";
-  if (r.status === "wait" && mine && !r.rs.approved) a.push(`<button class="btn sm sub" data-req="${r.pr.number}" title="確認者への依頼文（Slack 用）をコピー">依頼文</button>`);
-  if (["wait","chg","del"].includes(r.status) && mine) a.push(`<button class="btn sm warn" data-act="withdraw" data-code="${esc(r.code)}" title="取り下げ${many ? "（" + many + "）" : ""}">取り下げ</button>`);
-  if (r.status === "done") a.push(`<button class="btn sm warn" data-act="delete" data-code="${esc(r.code)}">削除申請</button>`);
-  return `<div class="acts">${a.join("")}</div>`;
-}
-const ICON_COPY = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 3.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6.5A1.5 1.5 0 0 0 3 11h.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
-const ICON_OK = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-// 割引を短く表示（20% / 3,000円）
-function discountShort(r) {
-  const d = r.discount_type ? { type: r.discount_type, value: Number(r.discount_value) } : discountOf(r.discount);
-  if (d.type === "percent" && d.value > 0) return `${d.value}%`;
-  if (d.type === "fixed_cart" && d.value > 0) return `${d.value.toLocaleString("ja-JP")}円`;
-  return r.discount || "";
-}
-const mdShort = (iso) => { if (!iso) return ""; const [y, m, d] = String(iso).slice(0, 10).split("-"); return `${y}/${m}/${d}`; };
-function renderLedger() {
-  fillExamFilter();
-  const rows = visibleRecords();
-  // 同じ PR のまとまりは、操作ボタンを先頭の行にだけ出す
-  let prevPr = null;
-  const login = (by) => { const m = String(by || "").match(/\(([^)]+)\)\s*$/); return m ? m[1] : String(by || ""); };
-  $("lTable").innerHTML = `<thead><tr><th>状態</th><th>コード</th><th>配布先</th><th>検定</th><th class="num">人数</th>` +
-    `<th>受検日</th><th>期限</th><th class="num">割引</th><th>発行者</th><th>操作</th></tr></thead>` +
-    rows.map(r => {
-      const groupKey = r.pr && r.status !== "done" ? `${r.pr.number}:${r.status === "del" ? r.code : "g"}` : null;
-      const first = !groupKey || groupKey !== prevPr; prevPr = groupKey;
-      const muted = r.status === "gone" ? " muted" : "";
-      const eid = examIdOf(r);
-      const ename = r.exam_name || (eid !== UNASSIGNED ? examName(eid) : "");
-      const eformal = ((cfg.exams || []).find(x => x.id === eid) || {}).name || productLabel(r.product);
-      // 1件 = 2行。状態・コード・配布先・操作は2行ぶんの高さ、メモは2行目に横長で表示
-      return `<tbody class="rec${muted}${first ? "" : " cont"}"><tr class="r1">` +
-        `<td rowspan="2" class="c-st">${statusCell(r)}</td>` +
-        `<td rowspan="2" class="c-code"><span class="codeline"><code>${esc(r.code)}</code><button class="iconbtn" data-copycode="${esc(r.code)}" title="コードをコピー" aria-label="コードをコピー">${ICON_COPY}</button></span>${r.code_source === "specified" ? `<div class="sub">📌指定コード</div>` : ""}</td>` +
-        `<td rowspan="2" class="c-org"><div class="org-name">${esc(r.recipient_org)}</div><div class="sub">${esc(categoryLabel(r.category))}</div></td>` +
-        `<td class="c-exam" title="${esc(eformal)}">${esc(ename || PCODE(r.product))}</td>` +
-        `<td class="num">${r.max_users ? esc(r.max_users) : ""}</td>` +
-        `<td class="c-date">${esc(mdShort(r.exam_date))}</td>` +
-        `<td class="c-date">${esc(mdShort(r.expires_on))}</td>` +
-        `<td class="num c-disc">${esc(discountShort(r))}</td>` +
-        `<td class="c-by" title="${esc(r.issued_by)}　${esc(r.issued_at)}">${esc(login(r.issued_by))}</td>` +
-        `<td rowspan="2" class="c-act">${first ? actionCell(r) : `<span class="sub">↑ 同上</span>`}</td>` +
-        `</tr><tr class="r2"><td colspan="6" class="c-note"><span class="k">メモ</span>${esc(r.note || "—")}</td></tr></tbody>`;
-    }).join("");
-  const ex = $("lExam").value;
-  let summary = "";
-  if (ex) {   // 検定を選んでいるときは、その検定の件数をまとめて表示
-    const er = records.filter(r => examIdOf(r) === ex);
-    const done = er.filter(r => r.status === "done");
-    const pend = er.filter(r => ["wait", "chg", "del"].includes(r.status)).length;
-    summary = `　｜　この検定：確定 ${done.length} 件・確認待ち ${pend} 件`;
-  }
-  $("lCount").textContent = `${rows.length} 件表示（全 ${records.length} 件）　新しい順${summary}`;
-}
-async function reloadLedger() {
-  $("lCount").textContent = "読み込み中…";
-  try { await loadRecords(); renderLedger(); }
-  catch (e) { $("lCount").textContent = ""; showMsg("lMsg", "ng", "一覧を読み込めませんでした。\n" + e.message); }
-}
-/* ---------- 取り込み用 CSV（別システム向け） ----------
- * 列：クーポンコード, 割引区分, 割引値, 利用制限数, 有効期限(YYYYMMDD), メモ(検定名 受検日 会社名), メールアドレス制限
- * 文字コード UTF-8（BOM なし）、見出し行なし */
-const IMPORT_HEADER = false;
-// メモに入れる検定名（config.json の products に memoName があればそれを使う）
-const memoName = (code) => { const p = productOf(code); return (p && (p.memoName || p.label)) || PCODE(code); };
-function importRow(r) {
-  const dc = r.discount_type ? { type: r.discount_type, value: r.discount_value } : discountOf(r.discount);
-  return [r.code, dc.type, dc.value, r.max_users, String(r.expires_on || "").replace(/-/g, ""),
-    `${memoName(r.product)} ${String(r.exam_date).replace(/-/g, "/")} ${r.recipient_org}`, r.email_restriction || ""];
-}
-function importProblems(r) {
-  const [, type, value, users, exp] = importRow(r), p = [];
-  if (!["percent", "fixed_cart"].includes(type)) p.push("割引区分");
-  if (!(Number(value) > 0)) p.push("割引値");
-  if (!(Number(users) > 0)) p.push("利用制限数");
-  if (!/^\d{8}$/.test(exp)) p.push("有効期限");
-  return p;
-}
-function downloadImportCsv(recs, label, msgId = "lMsg") {
-  recs = recs.filter(r => r.status === "done");
-  if (!recs.length) { showMsg(msgId, "ng", "出力できる「確定」のクーポンがありません。\n（取り込み用CSVは「確定」になったものだけが対象です。確認待ちのものは、承認されて GitHub で PR をマージしてから出力してください）"); return false; }
-  const bad = recs.map(r => [r, importProblems(r)]).filter(([, p]) => p.length);
-  if (bad.length) {
-    showMsg(msgId, "ng", `次のクーポンは取り込みに必要な項目が足りないため、出力できません。\n` +
-      bad.slice(0, 10).map(([r, p]) => `・${r.code}（${p.join("・")}がありません）`).join("\n") + (bad.length > 10 ? `\n…ほか ${bad.length - 10} 件` : "") +
-      `\n削除申請して、発行し直してください。`);
-    return false;
-  }
-  const q = (v) => { v = String(v ?? ""); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-  const lines = recs.map(r => importRow(r).map(q).join(","));
-  if (IMPORT_HEADER) lines.unshift("クーポンコード,割引区分,割引値,利用制限数,有効期限,メモ,メールアドレス制限");
-  saveFile(lines.join("\n") + "\n", `coupon-import-${label || ymd(new Date()).replace(/-/g, "")}.csv`, "text/csv;charset=utf-8");
-  showMsg(msgId, "ok", `取り込み用 CSV（${recs.length} 件）をダウンロードしました。`);
-  return true;
-}
-// ファイルを保存する（リンクをページに置いてからクリックし、少し待ってから後片付けする）
-function saveFile(text, name, type) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement("a"); a.href = url; a.download = name; a.style.display = "none";
-  document.body.appendChild(a); a.click();
-  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 3000);
-}
-function visibleRecords() {
-  const q = $("lSearch").value.trim().toLowerCase();
-  const fil = FILTERS[$("lStatus").value] || FILTERS.active;
-  const ex = $("lExam").value;
-  return records.filter(r => fil(r.status, r) && (!ex || examIdOf(r) === ex) && (!q || COLUMNS.some(c => String(r[c] ?? "").toLowerCase().includes(q))));
-}
-function fillExamFilter() {
-  const keep = $("lExam").value;
-  const ids = new Set((cfg.exams || []).map(e => e.id)); records.forEach(r => ids.add(examIdOf(r)));
-  ids.delete(UNASSIGNED);   // 「検定なし」は絞り込みに出さない（「すべての検定」で表示される）
-  $("lExam").innerHTML = `<option value="">すべての検定</option>` + [...ids].map(id => `<option value="${esc(id)}">${esc(examName(id))}</option>`).join("");
-  if ([...ids].includes(keep)) $("lExam").value = keep;
-}
-function downloadCsv() {
-  const cols = ["status", ...COLUMNS];
-  const q = (v) => { v = String(v ?? ""); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-  const text = "﻿" + [cols.join(","), ...records.map(r => cols.map(c => q(c === "status" ? STATUS_TEXT[r.status] : r[c])).join(","))].join("\r\n") + "\r\n";
-  saveFile(text, `coupons-${ymd(new Date())}.csv`, "text/csv;charset=utf-8");
-  showMsg("lMsg", "ok", `台帳CSV（${records.length} 件）をダウンロードしました。`);
-}
-
-/* ---------- 選択肢 ---------- */
-async function loadConfig() {
-  cfg = DEFAULT_CONFIG;
-  if (settings.config && gh && me) {
-    try { const f = await gh.readFile(settings.config, settings.branch); if (f) cfg = { ...DEFAULT_CONFIG, ...JSON.parse(f.text) }; }
-    catch (e) { showMsg("msg", "ng", "選択肢の設定ファイルを読めませんでした。初期値で表示します。\n" + e.message); }
-  }
-  const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
-  cfg.exams = Array.isArray(cfg.exams) ? cfg.exams : [];
-  cfg.products = (cfg.products || []).map(x => ({ ...x, code: PCODE(x.code) }));
-  cfg.exams.forEach(e => { if (e.product) e.product = PCODE(e.product); });
-  const badExams = cfg.exams.filter(e => examProblems(e).length);
-  if (badExams.length) showMsg("msg", "ng", "config.json の検定（exams）の登録内容に誤りがあります：\n" +
-    badExams.map(e => `・${e.name || e.id || "（名前なし）"}：${examProblems(e).join("、")}`).join("\n"));
-  resetCategoryOptions();
-  cfg.discounts = cfg.discounts.map(normalizeDiscount);
-  const bad = cfg.discounts.filter(d => !["percent", "fixed_cart"].includes(d.type) || !(d.value > 0));
-  if (bad.length) showMsg("msg", "ng", "config.json の割引の設定に、割引区分（percent / fixed_cart）か割引値が正しくないものがあります：" + bad.map(d => d.label).join("、"));
-  $("fDiscount").innerHTML = cfg.discounts.map(d => opt(d.label, d.label)).join("");
-  renderExamOptions();
 }
 function updateNoteHint() {
   const org = [...document.querySelectorAll(".fOrg")].map(i => i.value.trim()).find(Boolean) || "株式会社サンプル";
@@ -1305,72 +628,208 @@ function updatePreview() {
   $("preview").textContent = p && c ? `${String(p).toLowerCase()}${d ? datePart(d) : "YYMMDD"}-${c}-${"x".repeat(cfg.randomLength)}` : "";
 }
 
-/* ---------- 設定・接続 ---------- */
-const SETTING_FIELDS = { sApi:"api", sOwner:"owner", sRepo:"repo", sBranch:"branch", sDir:"dir", sConfig:"config", sToken:"token" };
-const SETTING_NAMES = { sApi:"API の URL", sOwner:"オーナー", sRepo:"リポジトリ名", sBranch:"ブランチ", sDir:"クーポンを置くフォルダ", sToken:"個人アクセストークン" };
-function fillSettings() { for (const [id, k] of Object.entries(SETTING_FIELDS)) $(id).value = settings[k] ?? ""; }
-// 右上にログイン中のユーザーを表示（アイコン・名前・ユーザー名）
-function showWho(u) {
-  const img = u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="" class="avatar">` : "";
-  $("who").innerHTML = `${img}<span>${esc(u.name || u.login)}</span><span class="login">@${esc(u.login)}</span>`;
-  $("who").title = "GitHub にこのユーザーで接続しています";
+/* ---------- 配布先の行 ---------- */
+function addOrgRow(name = "", category = "", users = "") {
+  const d = document.createElement("div"); d.className = "row";
+  d.innerHTML = `<input class="fOrg" placeholder="例）株式会社サンプル"><select class="fCategory">${
+    cfg.categories.map(c => `<option value="${esc(c.code)}">${esc(c.label)}（${esc(c.code)}）</option>`).join("")}</select>` +
+    `<input class="fUsers" type="number" min="1" step="1" placeholder="人数"><span class="unit">名</span>` +
+    `<input class="fEmail" placeholder="メール制限（任意）">` +
+    `<button type="button" class="x" title="この配布先を消す">×</button>`;
+  const inp = d.querySelector(".fOrg"), sel = d.querySelector("select");
+  inp.value = name; if (category) sel.value = category;
+  if (users) d.querySelector(".fUsers").value = users;
+  inp.addEventListener("blur", () => { inp.value = fixOrgName(inp.value); updateNoteHint(); });
+  sel.addEventListener("input", updatePreview);
+  inp.addEventListener("paste", (e) => {   // 複数行を貼り付けたら行ごとに分ける
+    const t = (e.clipboardData || window.clipboardData).getData("text");
+    const lines = t.split(/\r?\n/).map(x => x.split("\t").map(c => c.trim())).filter(c => c[0]);
+    if (lines.length < 2 && !(lines[0] && lines[0].length > 1)) return;
+    e.preventDefault();
+    const num = (v) => { const n = String(v ?? "").normalize("NFKC").replace(/[^0-9]/g, ""); return n ? String(+n) : ""; };
+    inp.value = fixOrgName(lines[0][0]);
+    if (num(lines[0][1])) d.querySelector(".fUsers").value = num(lines[0][1]);
+    let after = d;
+    for (const l of lines.slice(1)) { const nd = addOrgRow(fixOrgName(l[0]), sel.value, num(l[1])); after.after(nd); after = nd; }
+  });
+  d.querySelector(".x").onclick = () => { d.remove(); if (!document.querySelector(".fOrg")) addOrgRow(); };
+  $("orgList").appendChild(d); return d;
 }
-async function connect() {
-  me = null;
-  if (!(settings.api && settings.owner && settings.repo && settings.branch && settings.dir && settings.token))
-    throw new Error("設定が足りません。設定タブで入力してください。");
-  gh = new GitHub(settings);
-  let u;
-  try { u = await gh.user(); } catch (e) { throw new Error(`ログイン確認に失敗しました（${e.status || "?"}）。トークンを確認してください。`); }
-  let repo;
-  try { repo = await gh.repoInfo(); }
-  catch (e) { throw new Error(`リポジトリ「${settings.owner}/${settings.repo}」が見つかりません（${e.status || "?"}）。オーナー名・リポジトリ名と、トークンの権限を確認してください。`); }
-  if (repo.permissions && !repo.permissions.push) throw new Error("このリポジトリへの書き込み権限がありません。管理者に招待してもらってください。");
-  try { await gh.call("GET", `${gh.repo}/pulls?state=open&per_page=1`); }
-  catch (e) {
-    if (e.status === 403) throw new Error("トークンに「Pull requests」の権限がありません。\nGitHub の Settings → Developer settings → トークンの Edit で、Repository permissions の「Pull requests」を「Read and write」にしてください（classic token なら「repo」にチェック）。");
-    throw e;
+
+/* ---------- 発行リスト ---------- */
+let cart = store.get("couponLocal.cart", []);
+const saveCart = () => store.set("couponLocal.cart", cart);
+function addToCart() {
+  const exam = activeExams().find(x => x.id === $("fExam").value);
+  const discount = $("fDiscount").value, dc = discountOf(discount);
+  const note = $("fNote").value.trim();
+  const dates = [...new Set([...document.querySelectorAll(".fDateChk:checked")].map(i => i.value))].sort();
+  const orgs = [...document.querySelectorAll("#orgList .row")].map(row => {
+    const inp = row.querySelector(".fOrg"); inp.value = fixOrgName(inp.value);
+    return { org: inp.value, category: row.querySelector("select").value, users: row.querySelector(".fUsers").value.trim(),
+             email: row.querySelector(".fEmail").value.trim() };
+  }).filter(o => o.org);
+  const expires = $("fExpires").value, today = ymd(new Date());
+  const errs = [];
+  if (!exam) errs.push("検定を選んでください");
+  if (exam && !dates.length) errs.push("受検日を1つ以上チェックしてください");
+  dates.filter(d => d < today).forEach(d => errs.push(`受検日が過去の日付（${d}）になっています。今日以降の日付を選んでください`));
+  if (!orgs.length) errs.push("配布先（組織名）を1つ以上入れてください");
+  orgs.filter(o => !cfg.categories.some(c => c.code === o.category)).forEach(o => errs.push(`「${o.org}」の区分を選んでください`));
+  orgs.filter(o => !/^[1-9][0-9]*$/.test(o.users)).forEach(o => errs.push(`「${o.org}」の利用者数を 1 以上の整数で入れてください`));
+  if (!["percent", "fixed_cart"].includes(dc.type) || !(dc.value > 0)) errs.push(`割引内容「${discount}」の割引区分・割引値が設定されていません（設定を確認してください）`);
+  if (exam) {
+    if (!expires) errs.push("有効期限日がありません");
+    else if (expires < today) errs.push(`有効期限日が過去の日付（${expires}）になっています`);
+    else if (dates.length && expires >= dates[0]) errs.push(`有効期限日（${expires}）が受検日（${dates[0]}）と同じか後になっています`);
   }
-  me = { login: u.login, label: u.name ? `${u.name} (${u.login})` : u.login };
-  showWho(u);
-  await loadConfig();
+  const seen = new Set();
+  orgs.forEach(o => { const k = normOrg(o.org); if (seen.has(k)) errs.push(`配布先「${o.org}」が2回入っています`); seen.add(k); });
+  if (errs.length) { showMsg("msg", "ng", [...new Set(errs)].join("\n")); return; }
+
+  const inCart = new Set(cart.map(dupKey));
+  let added = 0; const skipped = [];
+  for (const date of dates) for (const o of orgs) {
+    const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), exam_id: exam.id, exam_name: examShort(exam), product: exam.product, exam_date: date,
+      category: o.category, recipient_org: o.org, max_users: +o.users, email_restriction: o.email, expires_on: expires,
+      discount, discount_type: dc.type, discount_value: dc.value, note: note || `${examShort(exam)} - ${o.org}` };
+    if (inCart.has(dupKey(item))) { skipped.push(`${date} ${o.org}`); continue; }
+    inCart.add(dupKey(item)); cart.push(item); added++;
+  }
+  saveCart(); renderCart();
+  showMsg("msg", added ? "ok" : "ng",
+    (added ? `発行リストに ${added} 件追加しました（${productLabel(exam.product)}：受検日 ${dates.length} 日 × 配布先 ${orgs.length} 件）。` : "追加できるものがありませんでした。") +
+    (skipped.length ? `\n次のものはすでにリストにあるため追加していません：${skipped.join("、")}` : "") +
+    (added ? "\n続けて別の検定を追加することもできます。終わったら下の「発行してCSVをダウンロード」を押してください。" : ""));
+  $("result").style.display = "none";
 }
-async function saveSettings() {
-  for (const [id, k] of Object.entries(SETTING_FIELDS)) settings[k] = $(id).value.trim();
-  document.querySelectorAll("#tab-settings input").forEach(i => i.classList.remove("missing"));
-  const sMsg = (kind, t) => { $("sMsg").className = kind; $("sMsg").textContent = t; };
-  const missing = Object.keys(SETTING_NAMES).filter(id => !$(id).value.trim());
-  if (missing.length) {
-    missing.forEach(id => $(id).classList.add("missing")); $(missing[0]).focus();
-    sMsg("ng", "⚠ 次の項目が空欄です（赤枠の欄）：" + missing.map(id => SETTING_NAMES[id]).join("、") + "\n薄い文字は入力例なので、実際に入力してください。");
+function cartIssues() {
+  const today = ymd(new Date()), counts = {};
+  cart.forEach(it => { if (it.code) counts[it.code.toLowerCase()] = (counts[it.code.toLowerCase()] || 0) + 1; });
+  return cart.map(it => {
+    if (it.code) {
+      if (!CODE_RE.test(it.code)) return `指定コードに使えない文字があります（英数字・ - ・ _ で3〜64文字）`;
+      if (counts[it.code.toLowerCase()] > 1) return `指定コードがリスト内で重複しています`;
+    }
+    if (it.exam_date < today) return `受検日が過去です`;
+    if (it.expires_on < today) return `有効期限日が過ぎています`;
+    if (!cfg.categories.some(c => c.code === it.category)) return `区分が選ばれていません`;
+    if (!it.expires_on || !it.max_users) return `有効期限日・利用者数がありません（削除して追加し直してください）`;
+    if (it.expires_on >= it.exam_date) return `有効期限日が受検日と同じか後です`;
+    if (!it.discount_type || !(it.discount_value > 0)) return `割引区分・割引値がありません（削除して追加し直してください）`;
+    return "";
+  });
+}
+const ed = (it, f, cls, extra = "") => `<input class="cartEdit ${cls}" data-id="${esc(it.id)}" data-f="${f}" value="${esc(it[f] ?? "")}" ${extra}>`;
+const defaultNote = (it, org = it.recipient_org) => `${it.exam_name || productLabel(it.product)} - ${org}`;
+function editCartItem(it, f, raw) {
+  const v = String(raw ?? "").trim();
+  if (f === "recipient_org") {
+    const org = fixOrgName(v);
+    if (!org) return "配布先（組織名）は空にできません";
+    if (cart.some(x => x.id !== it.id && dupKey(x) === dupKey({ ...it, recipient_org: org }))) return `「${org}」は同じ検定・受検日ですでにリストにあります`;
+    if (it.note === defaultNote(it)) it.note = defaultNote(it, org);
+    it.recipient_org = org;
+  } else if (f === "max_users") {
+    const n = v.normalize("NFKC");
+    if (!/^[1-9][0-9]*$/.test(n)) return "利用者数は 1 以上の整数で入れてください";
+    it.max_users = +n;
+  } else if (f === "category") {
+    if (!cfg.categories.some(c => c.code === v)) return "区分を選んでください";
+    it.category = v;
+  } else if (f === "discount") {
+    const dc = discountOf(v);
+    if (!["percent", "fixed_cart"].includes(dc.type) || !(dc.value > 0)) return `割引内容「${v}」の割引区分・割引値が設定されていません`;
+    Object.assign(it, { discount: v, discount_type: dc.type, discount_value: dc.value });
+  } else if (f === "email_restriction") it.email_restriction = v;
+  else if (f === "note") it.note = v || defaultNote(it);
+  return "";
+}
+function renderCart() {
+  const issues = cartIssues();
+  $("cartTitle").textContent = `2. 発行リスト（${cart.length} 件）`;
+  $("btnIssue").textContent = cart.length ? `発行してCSVをダウンロード（${cart.length} 件）` : "発行してCSVをダウンロード";
+  $("btnIssue").disabled = !cart.length;
+  if (!cart.length) { $("cartTable").innerHTML = `<tbody><tr><td class="hint">まだありません。上で入力して「発行リストに追加」を押してください。</td></tr></tbody>`; return; }
+  $("cartTable").innerHTML = `<thead><tr><th>#</th><th>コード（指定がある場合）</th><th>チェック</th><th></th><th>検定</th><th>受検日</th><th>有効期限日</th><th>配布先</th><th>区分</th><th>利用者数</th><th>メール制限</th><th>割引</th><th>メモ</th></tr></thead><tbody>` +
+    cart.map((it, i) => `<tr class="${issues[i] ? "dup" : ""}"><td>${i + 1}</td>` +
+      `<td><input class="cartCode" data-id="${esc(it.id)}" value="${esc(it.code || "")}" placeholder="空欄なら自動生成"></td>` +
+      `<td>${issues[i] ? `<span class="ngtext">⚠ ${esc(issues[i])}</span>` : `<span class="oktext">OK</span>`}</td>` +
+      `<td><button class="btn sm warn" data-rm="${esc(it.id)}">削除</button></td>` +
+      `<td title="${esc(productLabel(it.product))}">${esc(it.exam_name || productLabel(it.product))}</td>` +
+      `<td class="nw">${esc(it.exam_date)}</td><td class="nw">${esc(it.expires_on || "")}</td>` +
+      `<td>${ed(it, "recipient_org", "org")}</td>` +
+      `<td><select class="cartEdit" data-id="${esc(it.id)}" data-f="category">${cfg.categories.map(c => `<option value="${esc(c.code)}"${c.code === it.category ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></td>` +
+      `<td class="nw">${ed(it, "max_users", "users", "inputmode=\"numeric\"")} 名</td>` +
+      `<td>${ed(it, "email_restriction", "email", "placeholder=\"（なし）\"")}</td>` +
+      `<td><select class="cartEdit" data-id="${esc(it.id)}" data-f="discount">${[...new Set([it.discount, ...cfg.discounts.map(d => d.label)])].map(l => `<option${l === it.discount ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></td>` +
+      `<td>${ed(it, "note", "note", `title="${esc(it.note)}"`)}</td></tr>`).join("") + "</tbody>";
+}
+
+/* ---------- CSV ---------- */
+const q = (v) => { v = String(v ?? ""); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+// 取り込み用：コード, 割引区分, 割引値, 利用制限数, 有効期限(YYYYMMDD), メモ(検定名 受検日 会社名), メール制限。UTF-8（BOM なし）・見出しなし・LF
+const memoName = (code) => { const p = productOf(code); return (p && (p.memoName || p.label)) || PCODE(code); };
+const importRow = (r) => [r.code, r.discount_type, r.discount_value, r.max_users, String(r.expires_on).replace(/-/g, ""),
+  `${memoName(r.product)} ${String(r.exam_date).replace(/-/g, "/")} ${r.recipient_org}`, r.email_restriction || ""];
+const importCsv = (recs) => recs.map(r => importRow(r).map(q).join(",")).join("\n") + "\n";
+
+/* ---------- 発行 ---------- */
+let last = null;   // 直前に発行した分（CSV の再ダウンロード用。ページを閉じると消える）
+const stamp = (iso) => iso.replace(/\D/g, "").slice(0, 12);
+const dlImport = () => saveFile(importCsv(last.recs), `coupon-import-${stamp(last.at)}.csv`, "text/csv;charset=utf-8");
+function issueBatch() {
+  if (!cart.length) return;
+  const issues = cartIssues();
+  if (issues.some(Boolean)) {
+    renderCart();
+    showMsg("cartMsg", "ng", `赤い行（${issues.filter(Boolean).length} 件）は発行できません。「チェック」欄の内容を見て、直すか行を「削除」してから、もう一度押してください。`);
     return;
   }
-  store.set("coupon.settings", settings); updateNoSettings();
-  sMsg("", "接続テスト中…");
-  try { await connect(); sMsg("ok", `✓ 保存しました。「${me.label}」として ${settings.owner}/${settings.repo} に接続できました。`); }
-  catch (e) { $("who").innerHTML = ""; sMsg("ng", "⚠ 接続できませんでした。\n" + e.message); }
+  if (!confirm(`${cart.length} 件のクーポンを発行して、取り込み用CSVをダウンロードします。よろしいですか？`)) return;
+  const at = nowIso();
+  const used = new Set(cart.filter(it => it.code).map(it => it.code.toLowerCase()));
+  const recs = cart.map(it => {
+    let code = it.code, source = "specified";
+    if (!code) { source = "generated"; do { code = buildCode(it.product, it.exam_date, it.category); } while (used.has(code.toLowerCase())); used.add(code.toLowerCase()); }
+    return { code, code_source: source, exam_id: it.exam_id, exam_name: it.exam_name, product: it.product, exam_date: it.exam_date, category: it.category,
+      recipient_org: it.recipient_org, max_users: it.max_users, email_restriction: it.email_restriction || "",
+      expires_on: it.expires_on, discount: it.discount, discount_type: it.discount_type, discount_value: it.discount_value, note: it.note };
+  });
+  last = { at, recs };
+  cart = []; saveCart(); renderCart();
+  dlImport();
+  showMsg("cartMsg", "ok", `${recs.length} 件を発行して、取り込み用CSV（coupon-import-${stamp(at)}.csv）をダウンロードしました。`);
+  renderResult();
+}
+function renderResult() {
+  if (!last) { $("result").style.display = "none"; return; }
+  const r0 = last.recs;
+  $("result").innerHTML =
+    `<div class="okline">✓ ${esc(last.at)} に ${r0.length} 件発行しました</div>` +
+    `<div class="warnline">この画面を閉じると、下の一覧は消えます。CSV をクーポン登録ツールに取り込むまでは閉じないでください。</div>` +
+    `<table><thead><tr><th>コード</th><th>検定</th><th>受検日</th><th>配布先</th><th>人数</th><th>割引</th></tr></thead><tbody>` +
+    r0.map(r => `<tr><td><code>${esc(r.code)}</code></td><td>${esc(r.exam_name)}</td><td class="nw">${esc(r.exam_date)}</td><td>${esc(r.recipient_org)}</td><td class="nw">${esc(r.max_users)}名</td><td>${esc(r.discount)}</td></tr>`).join("") +
+    `</tbody></table>` +
+    `<div class="btnrow"><button class="btn sub" id="btnDlImport">取り込み用CSVをもう一度ダウンロード</button>` +
+    `<button class="btn sub" id="btnCopyCodes">コードをコピー（配布先と一緒に）</button>` +
+    `<button class="btn sub" id="btnHideResult">この表示を閉じる</button></div>`;
+  $("result").style.display = "block";
+  $("btnDlImport").onclick = dlImport;
+  $("btnCopyCodes").onclick = (e) => copy(r0.map(r => [r.code, r.recipient_org, r.exam_name, r.exam_date, `${r.max_users}名`].join("\t")).join("\n"), e.target);
+  $("btnHideResult").onclick = () => { $("result").style.display = "none"; };
 }
 
 /* ---------- 起動 ---------- */
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
-  document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
-  if (b.dataset.tab === "ledger" && me) reloadLedger();
-  if (b.dataset.tab === "issue" && me) loadRecords().then(renderCart).catch(() => {});
-  if (b.dataset.tab === "settings") fillSettings();
-});
+$("fDiscount").innerHTML = cfg.discounts.map(d => `<option value="${esc(d.label)}">${esc(d.label)}</option>`).join("");
 $("fExam").addEventListener("change", applyExam);
 $("btnAddOrg").onclick = () => addOrgRow("", [...document.querySelectorAll(".fCategory")].pop()?.value).querySelector("input").focus();
 $("btnAdd").onclick = addToCart;
-$("btnIssue").onclick = () => { if (!me) { showMsg("cartMsg", "ng", "GitHub に接続できていません。設定タブを確認してください。"); return; } issueBatch(); };
+$("btnIssue").onclick = issueBatch;
 $("btnClearCart").onclick = () => { if (cart.length && confirm(`発行リストの ${cart.length} 件をすべて消しますか？`)) { cart = []; saveCart(); renderCart(); } };
 $("cartTable").addEventListener("change", e => {
-  const inp = e.target.closest(".cartCode"); if (!inp) return;
-  const it = cart.find(x => x.id === inp.dataset.id); if (!it) return;
-  it.code = inp.value.trim(); saveCart(); renderCart();
-  if (!cartIssues().some(Boolean)) $("cartMsg").className = "msg";   // 直ったらエラー表示を消す
-});
-$("cartTable").addEventListener("change", e => {
+  const inp = e.target.closest(".cartCode");
+  if (inp) { const it = cart.find(x => x.id === inp.dataset.id); if (it) { it.code = inp.value.trim(); saveCart(); renderCart(); } return; }
   const el = e.target.closest(".cartEdit"); if (!el) return;
   const it = cart.find(x => x.id === el.dataset.id); if (!it) return;
   const err = editCartItem(it, el.dataset.f, el.value);
@@ -1392,55 +851,9 @@ $("cartTable").addEventListener("click", e => {
   const b = e.target.closest("[data-rm]"); if (!b) return;
   cart = cart.filter(it => it.id !== b.dataset.rm); saveCart(); renderCart();
 });
-$("lTable").addEventListener("click", e => {
-  const c = e.target.closest("[data-copy]"); if (c) { copy(c.dataset.copy, c); return; }
-  const cc = e.target.closest("[data-copycode]");
-  if (cc) {
-    const done = () => { cc.innerHTML = ICON_OK; cc.classList.add("ok"); setTimeout(() => { cc.innerHTML = ICON_COPY; cc.classList.remove("ok"); }, 1200); };
-    navigator.clipboard.writeText(cc.dataset.copycode).then(done).catch(() => {
-      const t = document.createElement("textarea"); t.value = cc.dataset.copycode; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); done();
-    });
-    return;
-  }
-  const q = e.target.closest("[data-req]");
-  if (q) { const g = records.filter(x => x.pr && x.pr.number === +q.dataset.req && x.status !== "del"); copy(requestText(g, g[0].pr), q); return; }
-  const b = e.target.closest("[data-act]"); if (!b) return;
-  const fn = { withdraw: withdrawPr, delete: requestDelete }[b.dataset.act];
-  b.disabled = true; $("lMsg").className = "msg";
-  fn(b.dataset.code).finally(() => { b.disabled = false; });
-});
-$("lSearch").addEventListener("input", renderLedger);
-$("lStatus").addEventListener("change", renderLedger);
-$("btnReload").onclick = reloadLedger;
-$("btnCsv").onclick = downloadCsv;
-$("btnImportCsv").onclick = () => {
-  const rows = visibleRecords().filter(r => r.status === "done");
-  const ex = $("lExam").value;
-  let warn = "";
-  if (ex) {
-    const pend = records.filter(r => examIdOf(r) === ex && ["wait", "chg"].includes(r.status)).length;
-    if (pend) warn += `\n\n⚠ この検定には、まだ確定していないクーポン（確認待ち・差し戻し）が ${pend} 件あります。これらは今回の CSV に含まれません。`;
-  }
-  if (rows.length && !confirm(`表示中の確定済みクーポン ${rows.length} 件を取り込み用CSVで出力します。${warn}`)) return;
-  downloadImportCsv(rows, ex ? `${ex}-${nowIso().replace(/\D/g, "").slice(0, 12)}` : "");
-};
-$("lExam").addEventListener("change", renderLedger);
-$("btnSave").onclick = saveSettings;
-
-$("btnGoSettings").onclick = () => document.querySelector('nav button[data-tab="settings"]').click();
-(async function boot() {
-  cfg = DEFAULT_CONFIG;
-  addOrgRow(); renderCart();
-  updateNoSettings();
-  if (!hasSavedSettings()) { await loadConfig().catch(() => {}); return; }   // 設定がないので接続は試さない（上の赤い案内を表示）
-  try {
-    await connect();
-    loadRecords().then(renderCart).catch(() => {});    // 確認待ち件数と、発行リストの重複チェック
-  } catch (e) {
-    await loadConfig().catch(() => {});
-    showMsg("msg", "ng", "GitHub に接続できません。設定タブを確認してください。\n" + e.message);
-  }
-})();
+const bad = cfg.exams.filter(e => examProblems(e).length);
+if (bad.length) showMsg("msg", "ng", "設定（CONFIG）の検定に誤りがあるため、次の検定は選べません：\n" + bad.map(e => `・${e.name || e.id || "（名前なし）"}：${examProblems(e).join("、")}`).join("\n"));
+addOrgRow(); renderExamOptions(); renderCart(); renderResult();
 </script>
 </body>
 </html>
