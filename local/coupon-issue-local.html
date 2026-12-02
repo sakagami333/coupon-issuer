@@ -357,8 +357,6 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 #lTable .c-org .sub { color:var(--memo-color); font-size:10.8px; }
 </style>
 <style>
-  #who input { width:180px; height:30px; font-size:13px; }
-  #who label { font-size:13px; opacity:.8; }
   .result .btnrow { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; }
   .result .okline { color:var(--ok, #065f46); font-weight:bold; }
   .localtag { font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; background:rgba(0,122,255,.12); color:var(--main); margin-left:8px; }
@@ -366,14 +364,13 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 <body>
 <header>
   <h1>検定クーポン発行ツール <span class="localtag">ローカル版</span></h1>
-  <span id="who"><label for="fIssuer">発行者</label><input id="fIssuer" placeholder="例）坂上 公美"></span>
 </header>
 
 <main>
 <section id="tab-issue" class="active">
   <h2>クーポンを発行する</h2>
-  <div class="flow">流れ：<b>① 入力して「発行リストに追加」</b>（何回でも追加できます） → <b>② 発行リストを確認して「発行してCSVをダウンロード」</b> → ③ 取り込み用CSVをクーポン登録ツールに取り込む → ④ 控えCSVを保管する</div>
-  <div class="hint" style="margin:0 0 20px">このツールはパソコンの中だけで動きます。発行したクーポンはどこにも保存されないので、<b>ダウンロードした CSV が唯一の記録</b>です。過去に発行したクーポンとの重複はチェックしません。</div>
+  <div class="flow">流れ：<b>① 入力して「発行リストに追加」</b>（何回でも追加できます） → <b>② 発行リストを確認して「発行してCSVをダウンロード」</b> → ③ ダウンロードした CSV をクーポン登録ツールに取り込む</div>
+  <div class="hint" style="margin:0 0 20px">このツールはパソコンの中だけで動きます。発行したクーポンはこのツールには残りません（クーポン登録ツールで管理します）。過去に発行したクーポンとの重複はチェックしません。</div>
 
   <h3>1. 発行内容を入力</h3>
   <div class="grid">
@@ -777,69 +774,54 @@ const memoName = (code) => { const p = productOf(code); return (p && (p.memoName
 const importRow = (r) => [r.code, r.discount_type, r.discount_value, r.max_users, String(r.expires_on).replace(/-/g, ""),
   `${memoName(r.product)} ${String(r.exam_date).replace(/-/g, "/")} ${r.recipient_org}`, r.email_restriction || ""];
 const importCsv = (recs) => recs.map(r => importRow(r).map(q).join(",")).join("\n") + "\n";
-// 控え：Excel で開ける形（BOM 付き UTF-8・見出しあり・CRLF）
-const RECORD_COLS = [["発行日時", "issued_at"], ["発行者", "issued_by"], ["コード", "code"], ["コード種別", r => r.code_source === "specified" ? "指定" : "自動"],
-  ["検定", "exam_name"], ["検定（正式名）", r => (cfg.exams.find(e => e.id === r.exam_id) || {}).name || productLabel(r.product)],
-  ["受検日", "exam_date"], ["有効期限日", "expires_on"], ["配布先", "recipient_org"], ["区分", r => categoryLabel(r.category)],
-  ["利用者数", "max_users"], ["メール制限", "email_restriction"], ["割引", "discount"], ["割引区分", "discount_type"], ["割引値", "discount_value"], ["メモ", "note"]];
-const recordCsv = (recs) => "﻿" + [RECORD_COLS.map(c => c[0]).join(","),
-  ...recs.map(r => RECORD_COLS.map(([, k]) => q(typeof k === "function" ? k(r) : r[k])).join(","))].join("\r\n") + "\r\n";
 
 /* ---------- 発行 ---------- */
-let last = store.get("couponLocal.last", null);   // 直前に発行した分（CSV の再ダウンロード用）
+let last = null;   // 直前に発行した分（CSV の再ダウンロード用。ページを閉じると消える）
 const stamp = (iso) => iso.replace(/\D/g, "").slice(0, 12);
 const dlImport = () => saveFile(importCsv(last.recs), `coupon-import-${stamp(last.at)}.csv`, "text/csv;charset=utf-8");
-const dlRecord = () => saveFile(recordCsv(last.recs), `coupon-record-${stamp(last.at)}.csv`, "text/csv;charset=utf-8");
 function issueBatch() {
   if (!cart.length) return;
-  const issuer = $("fIssuer").value.trim();
-  if (!issuer) { showMsg("cartMsg", "ng", "画面右上の「発行者」に名前を入れてください（控えCSVに記録されます）。"); $("fIssuer").focus(); return; }
   const issues = cartIssues();
   if (issues.some(Boolean)) {
     renderCart();
     showMsg("cartMsg", "ng", `赤い行（${issues.filter(Boolean).length} 件）は発行できません。「チェック」欄の内容を見て、直すか行を「削除」してから、もう一度押してください。`);
     return;
   }
-  if (!confirm(`${cart.length} 件のクーポンを発行して、取り込み用CSVと控えCSVをダウンロードします。よろしいですか？`)) return;
+  if (!confirm(`${cart.length} 件のクーポンを発行して、取り込み用CSVをダウンロードします。よろしいですか？`)) return;
   const at = nowIso();
   const used = new Set(cart.filter(it => it.code).map(it => it.code.toLowerCase()));
   const recs = cart.map(it => {
     let code = it.code, source = "specified";
     if (!code) { source = "generated"; do { code = buildCode(it.product, it.exam_date, it.category); } while (used.has(code.toLowerCase())); used.add(code.toLowerCase()); }
     return { code, code_source: source, exam_id: it.exam_id, exam_name: it.exam_name, product: it.product, exam_date: it.exam_date, category: it.category,
-      issued_at: at, issued_by: issuer, recipient_org: it.recipient_org, max_users: it.max_users, email_restriction: it.email_restriction || "",
+      recipient_org: it.recipient_org, max_users: it.max_users, email_restriction: it.email_restriction || "",
       expires_on: it.expires_on, discount: it.discount, discount_type: it.discount_type, discount_value: it.discount_value, note: it.note };
   });
-  last = { at, recs }; store.set("couponLocal.last", last);
+  last = { at, recs };
   cart = []; saveCart(); renderCart();
-  dlImport(); setTimeout(dlRecord, 800);
-  showMsg("cartMsg", "ok", `${recs.length} 件を発行して、取り込み用CSVと控えCSVをダウンロードしました。`);
+  dlImport();
+  showMsg("cartMsg", "ok", `${recs.length} 件を発行して、取り込み用CSV（coupon-import-${stamp(at)}.csv）をダウンロードしました。`);
   renderResult();
 }
 function renderResult() {
   if (!last) { $("result").style.display = "none"; return; }
   const r0 = last.recs;
   $("result").innerHTML =
-    `<div class="okline">✓ ${esc(last.at)} に ${r0.length} 件発行しました（発行者：${esc(r0[0].issued_by)}）</div>` +
-    `<div class="warnline">⚠ 控えCSV（coupon-record-…csv）は、このツールに残らない唯一の記録です。決められた場所に保管してください。</div>` +
+    `<div class="okline">✓ ${esc(last.at)} に ${r0.length} 件発行しました</div>` +
+    `<div class="warnline">この画面を閉じると、下の一覧は消えます。CSV をクーポン登録ツールに取り込むまでは閉じないでください。</div>` +
     `<table><thead><tr><th>コード</th><th>検定</th><th>受検日</th><th>配布先</th><th>人数</th><th>割引</th></tr></thead><tbody>` +
     r0.map(r => `<tr><td><code>${esc(r.code)}</code></td><td>${esc(r.exam_name)}</td><td class="nw">${esc(r.exam_date)}</td><td>${esc(r.recipient_org)}</td><td class="nw">${esc(r.max_users)}名</td><td>${esc(r.discount)}</td></tr>`).join("") +
     `</tbody></table>` +
     `<div class="btnrow"><button class="btn sub" id="btnDlImport">取り込み用CSVをもう一度ダウンロード</button>` +
-    `<button class="btn sub" id="btnDlRecord">控えCSVをもう一度ダウンロード</button>` +
     `<button class="btn sub" id="btnCopyCodes">コードをコピー（配布先と一緒に）</button>` +
-    `<button class="btn sub" id="btnHideResult">この表示を閉じる</button></div>` +
-    `<div class="hint" style="margin-top:6px">ダウンロードされないときは、ブラウザの上部に出る「複数ファイルのダウンロードを許可」を選んでから、上のボタンを押してください。</div>`;
+    `<button class="btn sub" id="btnHideResult">この表示を閉じる</button></div>`;
   $("result").style.display = "block";
   $("btnDlImport").onclick = dlImport;
-  $("btnDlRecord").onclick = dlRecord;
   $("btnCopyCodes").onclick = (e) => copy(r0.map(r => [r.code, r.recipient_org, r.exam_name, r.exam_date, `${r.max_users}名`].join("\t")).join("\n"), e.target);
   $("btnHideResult").onclick = () => { $("result").style.display = "none"; };
 }
 
 /* ---------- 起動 ---------- */
-$("fIssuer").value = store.get("couponLocal.issuer", "");
-$("fIssuer").addEventListener("change", () => store.set("couponLocal.issuer", $("fIssuer").value.trim()));
 $("fDiscount").innerHTML = cfg.discounts.map(d => `<option value="${esc(d.label)}">${esc(d.label)}</option>`).join("");
 $("fExam").addEventListener("change", applyExam);
 $("btnAddOrg").onclick = () => addOrgRow("", [...document.querySelectorAll(".fCategory")].pop()?.value).querySelector("input").focus();
