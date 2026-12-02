@@ -1,5 +1,8 @@
 # 検定クーポン台帳（coupon-ledger）
 
+
+> GitHub を使わずに発行して CSV を出すだけの **ローカル版** もあります（`local/coupon-issue-local.html`、説明は `local/README.md`）。
+
 ## このツールは何？
 
 検定クーポンのコード発行・確認・削除のための補助ツールです。
