@@ -3,7 +3,7 @@
 ローカル版は、GitHub を使わずにクーポンコードを発行し、CSV をダウンロードするためのツールです。トークンやサーバーは不要です。
 本体は `docs/local/index.html` の 1 ファイルで、次のどちらでも使えます。
 
-- **GitHub Pages で開く：** `https://sakagami333.github.io/coupon-ledger/local/`
+- **GitHub Pages で開く：** `https://sakagami333.github.io/coupon-issuer/local/`
 - **ファイルで使う：** `docs/local/index.html` をダウンロードし（名前は `coupon-issue-local.html` などに変えてかまいません）、ダブルクリックしてブラウザ（Chrome / Edge）で開く。インターネット接続がなくても動きます。
 
 どちらで開いても、発行した内容はブラウザの中だけで処理され、どこにも送られません。

@@ -1,7 +1,7 @@
-# 検定クーポン台帳（coupon-ledger）
+# 検定クーポン発行ツール（coupon-issuer）
 
 
-> GitHub を使わずに発行して CSV を出すだけの **ローカル版** もあります（`https://sakagami333.github.io/coupon-ledger/local/`、本体は `docs/local/index.html`、説明は `local/README.md`）。
+> GitHub を使わずに発行して CSV を出すだけの **ローカル版** もあります（`https://sakagami333.github.io/coupon-issuer/local/`、本体は `docs/local/index.html`、説明は `local/README.md`）。
 
 ## このツールは何？
 
@@ -46,8 +46,8 @@
 ### 1. リポジトリに招待してもらう
 1. 管理者に、自分の GitHub ユーザー名を伝えます。
 2. GitHub から届く招待メールの「**View invitation**」→「**Accept invitation**」を押します。
-   - メールが見当たらないときは、https://github.com/sakagami333/coupon-ledger を開くと、画面上部に招待の案内が出ます。
-3. https://github.com/sakagami333/coupon-ledger が開ければ OK です。
+   - メールが見当たらないときは、https://github.com/sakagami333/coupon-issuer を開くと、画面上部に招待の案内が出ます。
+3. https://github.com/sakagami333/coupon-issuer が開ければ OK です。
 
 ### 2. アクセストークンを作る
 ツールがあなたの代わりに GitHub を操作するための「合い鍵」です。**他の人と共有しないでください。**
@@ -69,11 +69,11 @@
 どちらか一方を行います。**GitHub Pages が公開されている場合は A** がおすすめです（更新が自動で届き、トークンもそのサイト専用の場所に保存されます）。
 
 **A. GitHub Pages の URL で開く**
-1. 管理者から案内された URL（例：`https://sakagami333.github.io/coupon-ledger/`）を Chrome または Edge で開きます。
+1. 管理者から案内された URL（例：`https://sakagami333.github.io/coupon-issuer/`）を Chrome または Edge で開きます。
 2. ブックマークしておきます。
 
 **B. ファイルをダウンロードして開く（Pages が使えない場合）**
-1. https://github.com/sakagami333/coupon-ledger/blob/main/docs/index.html を開きます。
+1. https://github.com/sakagami333/coupon-issuer/blob/main/docs/index.html を開きます。
 2. ファイル表示の右上にある **ダウンロードボタン（⤓「Download raw file」）** を押します。
 3. ダウンロードした `index.html` を `coupon-tool.html` など分かりやすい名前に変え、分かりやすい場所に移します（例：`ドキュメント\coupon-tool\`）。
 4. ファイルを右クリック →「その他のオプションを確認」→「送る」→「**デスクトップ（ショートカットを作成）**」で、デスクトップにショートカットを作ります。
@@ -89,14 +89,14 @@
    |---|---|
    | API の URL | `https://api.github.com` |
    | オーナー（組織名） | `sakagami333` |
-   | リポジトリ名 | `coupon-ledger` |
+   | リポジトリ名 | `coupon-issuer` |
    | ブランチ | `main` |
    | クーポンを置くフォルダ | `coupons` |
    | 選択肢の設定ファイル | `coupons/config.json` |
    | 個人アクセストークン | 手順 2 でコピーした `ghp_…` |
 
 3. 「**保存して接続テスト**」を押します。
-4. 緑色で「✓ 保存しました。『（あなたの名前）』として sakagami333/coupon-ledger に接続できました。」と出て、画面右上に自分の名前が表示されれば完了です。
+4. 緑色で「✓ 保存しました。『（あなたの名前）』として sakagami333/coupon-issuer に接続できました。」と出て、画面右上に自分の名前が表示されれば完了です。
 
 設定とトークンはそのパソコンのブラウザにだけ保存されます。別のパソコンや別のブラウザで使うときは、手順 3〜4 をもう一度行ってください。
 
@@ -333,7 +333,7 @@
 1. 「Settings」→「Pages」を開きます。
 2. 「Build and deployment」の **Source** を「Deploy from a branch」にし、**Branch** を `main`、フォルダを **`/docs`** にして「Save」を押します。
    - **必ず `/docs` を選んでください。** `/ (root)` にすると、`coupons/` のクーポンデータまでサイトとして公開されます。
-3. 数分後、同じ画面に表示される URL（github.com なら `https://<オーナー>.github.io/coupon-ledger/`）を開き、ツールが表示されることを確認します。
+3. 数分後、同じ画面に表示される URL（github.com なら `https://<オーナー>.github.io/coupon-issuer/`）を開き、ツールが表示されることを確認します。
 4. その URL をメンバーに案内します（導入手順 3-A）。
 
 > - リポジトリを Private にしても、Pages のサイトまで非公開になるわけではありません。公開されるのは `docs/` の中身（ツール本体）だけで、クーポンデータやトークンは含まれません。
