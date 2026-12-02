@@ -1,7 +1,7 @@
 # 検定クーポン台帳（coupon-ledger）
 
 
-> GitHub を使わずに発行して CSV を出すだけの **ローカル版** もあります（`local/coupon-issue-local.html`、説明は `local/README.md`）。
+> GitHub を使わずに発行して CSV を出すだけの **ローカル版** もあります（`https://sakagami333.github.io/coupon-ledger/local/`、本体は `docs/local/index.html`、説明は `local/README.md`）。
 
 ## このツールは何？
 
