@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
+<html lang="ja"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>検定クーポン発行ツール</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400;500&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400;500&amp;display=swap">
 <style>
   :root { --main:#1f5fbf; --bg:#f4f6fa; --line:#d5dbe5; --ok:#1d7a3e; --ng:#b3261e; --wait:#a15c00; --del:#6a3fb5; }
   * { box-sizing: border-box; }
@@ -379,7 +378,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
     #examTable tr.editing td { background:rgba(10,132,255,.16); }
   }
 </style>
-<body>
+</head><body>
 <header>
   <h1>検定クーポン発行ツール</h1>
 </header>
@@ -398,7 +397,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
   <h3>1. 発行内容を入力</h3>
   <div class="grid">
     <label for="fExam" class="req">検定</label>
-    <div><select id="fExam"></select><select id="fProduct" hidden></select>
+    <div><select id="fExam"></select><select id="fProduct" hidden=""></select>
       <div class="hint" id="examHint">登録済みの検定から選びます。検定の登録・変更は「⚙ 検定の設定」タブで行います</div></div>
 
     <label class="req">受検日</label>
@@ -583,6 +582,28 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
       ],
       "expires": "2027-01-16",
       "round": "2027#01"
+    },
+    {
+      "id": "2027-02-scb",
+      "name": "クラウド検定ベーシック 2027#02",
+      "product": "SCB",
+      "dates": [
+        "2027-03-19",
+        "2027-03-20"
+      ],
+      "expires": "2027-03-13",
+      "round": "2027#02"
+    },
+    {
+      "id": "2027-02-sai",
+      "name": "AI検定 2027#02",
+      "product": "SAI",
+      "dates": [
+        "2027-03-19",
+        "2027-03-20"
+      ],
+      "expires": "2027-03-13",
+      "round": "2027#02"
     }
   ]
 }
@@ -1058,6 +1079,4 @@ $("cartTable").addEventListener("click", e => {
 const bad = cfg.exams.filter(e => examProblems(e).length);
 if (bad.length) showMsg("msg", "ng", "設定の検定に誤りがあるため、次の検定は選べません（「⚙ 検定の設定」タブで直せます）：\n" + bad.map(e => `・${e.name || e.id || "（名前なし）"}：${examProblems(e).join("、")}`).join("\n"));
 addOrgRow(); renderExamOptions(); renderCart(); renderResult();
-</script>
-</body>
-</html>
+</script></body></html>
