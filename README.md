@@ -38,17 +38,23 @@
 **コード：** `<検定の略号（小文字）><受検日 YYMMDD>-<区分>-<ランダム 8 文字>`（例：`scb270122-biz-7k3m9xqa`）
 ランダム部分は、紛らわしい文字（0・o・1・l・i）を除いた英小文字と数字です。
 
-**取り込み用 CSV：** UTF-8（BOM なし）・見出し行なし・改行 LF。列は次のとおりです。
+**取り込み用 CSV：** クーポン登録ツールのサンプル（`sample_import_coupons.csv`）と同じ形です。UTF-8（BOM 付き）・改行 CRLF・1 行目は見出し行です。
 
-| 列 | 内容 | 例 |
+```
+couponName,discountType,discountAmount,usageLimit,expirationDate,memo,emails
+scb270122-biz-7k3m9xqa,percent,100,20,2027/01/16,クラウド検定ベーシック 2027/01/22 株式会社サンプル,
+sai270122-ptn-4hq8w2dn,percent,100,3,2027/01/16,AI検定 2027/01/22 パートナー株式会社,user1@example.com;user2@example.com
+```
+
+| 列（見出し） | 内容 | 例 |
 |---|---|---|
-| 1 | クーポンコード | `scb270122-biz-7k3m9xqa` |
-| 2 | 割引区分（`percent` / `fixed_cart`） | `percent` |
-| 3 | 割引値（% または円） | `100` |
-| 4 | 利用制限数 | `20` |
-| 5 | 有効期限（YYYYMMDD） | `20270116` |
-| 6 | メモ（検定名 受検日 配布先） | `クラウド検定ベーシック 2027/01/22 株式会社サンプル` |
-| 7 | メールアドレス制限（任意） | `@example.co.jp` |
+| `couponName` | クーポンコード | `scb270122-biz-7k3m9xqa` |
+| `discountType` | 割引区分（`percent` / `fixed_cart`） | `percent` |
+| `discountAmount` | 割引値（% または円） | `100` |
+| `usageLimit` | 利用制限数 | `20` |
+| `expirationDate` | 有効期限（YYYY/MM/DD） | `2027/01/16` |
+| `memo` | メモ（検定名 受検日 配布先） | `クラウド検定ベーシック 2027/01/22 株式会社サンプル` |
+| `emails` | メールアドレス制限（任意。複数はセミコロン区切り） | `user1@example.com;user2@example.com` |
 
 ## 検定の追加・変更（管理者）
 

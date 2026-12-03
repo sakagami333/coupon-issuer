@@ -408,7 +408,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
     <label class="req">配布先（組織名・区分・利用者数）</label>
     <div><div id="orgList"></div>
       <button class="btn sm sub" id="btnAddOrg" type="button">＋ 配布先を追加</button>
-      <div class="hint">Excel などから「組織名」または「組織名｜利用者数」の2列を複数行コピーして、組織名の欄に貼り付けると、行ごとに分かれて入ります</div></div>
+      <div class="hint">Excel などから「組織名」または「組織名｜利用者数」の2列を複数行コピーして、組織名の欄に貼り付けると、行ごとに分かれて入ります。<br>メール制限は、使えるメールアドレスを限定するときだけ入れます（複数はセミコロン「;」区切り。カンマや空白で区切っても「;」にそろえます）</div></div>
 
     <label for="fDiscount" class="req">割引内容</label>
     <div><select id="fDiscount"></select></div>
@@ -722,7 +722,7 @@ function addOrgRow(name = "", category = "", users = "") {
   d.innerHTML = `<input class="fOrg" placeholder="例）株式会社サンプル"><select class="fCategory">${
     cfg.categories.map(c => `<option value="${esc(c.code)}">${esc(c.label)}（${esc(c.code)}）</option>`).join("")}</select>` +
     `<input class="fUsers" type="number" min="1" step="1" placeholder="人数"><span class="unit">名</span>` +
-    `<input class="fEmail" placeholder="メール制限（任意）">` +
+    `<input class="fEmail" placeholder="メール制限（任意・複数は ; 区切り）" title="使えるメールアドレスを限定するとき。複数は ; で区切ります">` +
     `<button type="button" class="x" title="この配布先を消す">×</button>`;
   const inp = d.querySelector(".fOrg"), sel = d.querySelector("select");
   inp.value = name; if (category) sel.value = category;
@@ -755,7 +755,7 @@ function addToCart() {
   const orgs = [...document.querySelectorAll("#orgList .row")].map(row => {
     const inp = row.querySelector(".fOrg"); inp.value = fixOrgName(inp.value);
     return { org: inp.value, category: row.querySelector("select").value, users: row.querySelector(".fUsers").value.trim(),
-             email: row.querySelector(".fEmail").value.trim() };
+             email: normEmails(row.querySelector(".fEmail").value) };
   }).filter(o => o.org);
   const expires = $("fExpires").value, today = ymd(new Date());
   const errs = [];
@@ -829,7 +829,7 @@ function editCartItem(it, f, raw) {
     const dc = discountOf(v);
     if (!["percent", "fixed_cart"].includes(dc.type) || !(dc.value > 0)) return `割引内容「${v}」の割引区分・割引値が設定されていません`;
     Object.assign(it, { discount: v, discount_type: dc.type, discount_value: dc.value });
-  } else if (f === "email_restriction") it.email_restriction = v;
+  } else if (f === "email_restriction") it.email_restriction = normEmails(v);
   else if (f === "note") it.note = v || defaultNote(it);
   return "";
 }
@@ -856,11 +856,16 @@ function renderCart() {
 
 /* ---------- CSV ---------- */
 const q = (v) => { v = String(v ?? ""); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-// 取り込み用：コード, 割引区分, 割引値, 利用制限数, 有効期限(YYYYMMDD), メモ(検定名 受検日 会社名), メール制限。UTF-8（BOM なし）・見出しなし・LF
+// 取り込み用CSV（クーポン登録ツールのサンプル sample_import_coupons.csv と同じ形）
+//   見出し：couponName,discountType,discountAmount,usageLimit,expirationDate,memo,emails
+//   有効期限は YYYY/MM/DD、メールアドレスは複数ならセミコロン区切り。UTF-8（BOM 付き）・改行 CRLF
+const IMPORT_HEADER = ["couponName", "discountType", "discountAmount", "usageLimit", "expirationDate", "memo", "emails"];
+// メールアドレス欄：カンマ・読点・空白・改行で区切って入れても、セミコロン区切りにそろえる
+const normEmails = (v) => String(v ?? "").normalize("NFKC").split(/[;,、，\s]+/).map(x => x.trim()).filter(Boolean).join(";");
 const memoName = (code) => { const p = productOf(code); return (p && (p.memoName || p.label)) || PCODE(code); };
-const importRow = (r) => [r.code, r.discount_type, r.discount_value, r.max_users, String(r.expires_on).replace(/-/g, ""),
-  `${memoName(r.product)} ${String(r.exam_date).replace(/-/g, "/")} ${r.recipient_org}`, r.email_restriction || ""];
-const importCsv = (recs) => recs.map(r => importRow(r).map(q).join(",")).join("\n") + "\n";
+const importRow = (r) => [r.code, r.discount_type, r.discount_value, r.max_users, String(r.expires_on).replace(/-/g, "/"),
+  `${memoName(r.product)} ${String(r.exam_date).replace(/-/g, "/")} ${r.recipient_org}`, normEmails(r.email_restriction)];
+const importCsv = (recs) => "\ufeff" + [IMPORT_HEADER.join(","), ...recs.map(r => importRow(r).map(q).join(","))].join("\r\n");
 
 /* ---------- 発行 ---------- */
 let last = null;   // 直前に発行した分（CSV の再ダウンロード用。ページを閉じると消える）
