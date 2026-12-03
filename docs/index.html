@@ -415,7 +415,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 
     <label class="req">有効期限日</label>
     <div><div id="expiresView" class="ro">—</div><input type="hidden" id="fExpires">
-      <div class="hint">検定ごとに登録された日付が付きます（変更できません）。期限日の 0:00 になった時点で使えなくなります</div></div>
+      <div class="hint">検定ごとに登録された日付が付きます（変更できません）。期限日の 0:00 に期限切れになる仕様のため、「申込期間終了日の翌日」が登録されています</div></div>
 
     <label for="fNote">メモ</label>
     <div><input id="fNote" placeholder="空欄なら「検定名 - 配布先名」が自動で入ります">
@@ -465,7 +465,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 
     <label for="eExpires" class="req">有効期限日</label>
     <div><input id="eExpires" type="date" style="max-width:220px">
-      <div class="hint">最も早い受検日より前の日付にします。期限日の 0:00 になった時点でクーポンが使えなくなります</div></div>
+      <div class="hint">0:00 に期限切れになる仕様のため、「<b>申込期間終了日の翌日</b>」を設定します（例：申込期間が 1/15 までなら 1/16）。最も早い受検日より前の日付にしてください</div></div>
 
     <label for="eName" class="req">正式名</label>
     <div><input id="eName" placeholder="例）クラウド検定ベーシック 2027#02">
@@ -947,7 +947,7 @@ function addDateRow(v = "") {
   d.querySelector(".x").onclick = () => { d.remove(); if (!document.querySelector(".eDate")) addDateRow(); };
   $("eDates").appendChild(d); return d;
 }
-function suggestExpires() {   // 有効期限日が空なら、最も早い受検日の 6 日前を入れておく（直してよい）
+function suggestExpires() {   // 有効期限日が空なら、最も早い受検日の 6 日前を仮に入れておく（申込期間終了日の翌日に直す）
   const ds = [...document.querySelectorAll(".eDate")].map(i => i.value).filter(Boolean).sort();
   if (ds.length && !$("eExpires").value) { const d = new Date(ds[0] + "T00:00:00"); d.setDate(d.getDate() - 6); $("eExpires").value = ymd(d); }
 }
