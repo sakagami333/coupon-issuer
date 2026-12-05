@@ -443,7 +443,7 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
 <!-- 検定の設定 -->
 <section id="tab-exams">
   <h2>検定の設定</h2>
-  <div class="flow">流れ：<b>① 下の表と入力欄で検定を追加・変更</b>（この画面ですぐに試せます） → <b>② 「設定を反映したファイルをダウンロード」</b> → ③ GitHub の <code>docs/index.html</code> をそのファイルで置き換える → 全員の画面に反映</div>
+  <div class="flow">流れ：<b>① 下の表と入力欄で検定を追加・変更</b>（この画面ですぐに試せます） → <b>② JSON をコピー（またはダウンロード）</b> → ③ GitHub の <code>docs/config.json</code> を更新 → 全員の画面に反映</div>
   <div id="draftNote" class="msg"></div>
 
   <h3>登録済みの検定</h3>
@@ -481,143 +481,25 @@ a.st:hover { box-shadow:none; border-color:currentColor; }
   <div id="examMsg" class="msg"></div>
 
   <h3>全員に反映する</h3>
-  <div class="hint">この画面で変えた内容は、このブラウザで開いている間だけ有効です。全員に反映するには、次の手順でファイルを置き換えてください。</div>
+  <div class="hint">この画面で変えた内容は、このブラウザで開いている間だけ有効です。全員に反映するには、設定ファイル <code>docs/config.json</code> を次のどちらかで更新してください。</div>
   <ol class="steps">
-    <li>「設定を反映したファイルをダウンロード」を押します（<code>index.html</code> がダウンロードされます。名前が <code>index (1).html</code> などになったら <code>index.html</code> に直してください）。</li>
-    <li>GitHub でこのリポジトリの <code>docs</code> フォルダを開き、「Add file」→「Upload files」で、ダウンロードした <code>index.html</code> をドラッグして「Commit changes」を押します。</li>
-    <li>1〜2 分後にツールを再読み込みすると、全員の画面に反映されます（ファイルで配っている場合は、ダウンロードしたファイルを配り直します）。</li>
+    <li><b>貼り付けで更新（おすすめ）：</b>「設定（JSON）をコピー」を押す → GitHub でこのリポジトリの <code>docs/config.json</code> を開き、鉛筆アイコン（Edit）を押す → 中身をすべて選択（Ctrl + A）して貼り付け（Ctrl + V）→「Commit changes」を押します。</li>
+    <li><b>ファイルで更新：</b>「config.json をダウンロード」を押す → GitHub で <code>docs</code> フォルダを開き、「Add file」→「Upload files」で <code>config.json</code> をドラッグ →「Commit changes」を押します（名前が <code>config (1).json</code> などになったら <code>config.json</code> に直してください）。</li>
+    <li>1〜2 分後にツールを再読み込みすると、全員の画面に反映されます。</li>
   </ol>
   <div class="actions">
-    <button class="btn sub" id="btnExamReset" type="button">変更を取り消す（ファイルの内容に戻す）</button>
-    <button class="btn sub" id="btnCopyConfig" type="button">設定（JSON）をコピー</button>
-    <button class="btn" id="btnDownloadHtml" type="button">設定を反映したファイルをダウンロード</button>
+    <button class="btn sub" id="btnExamReset" type="button">変更を取り消す（config.json の内容に戻す）</button>
+    <button class="btn sub" id="btnDownloadConfig" type="button">config.json をダウンロード</button>
+    <button class="btn" id="btnCopyConfig" type="button">設定（JSON）をコピー</button>
   </div>
   <div id="exportMsg" class="msg"></div>
 </section>
 </main>
-<!-- ============================================================
- 管理者向け：検定・割引・区分の設定（JSON）
- 検定は画面の「検定の設定」タブから追加・変更できます（このファイルを直接直してもかまいません）。
-  - products  : 検定の種類。code は大文字の略号（SCB / SCA / SAI）、label は正式名（memoName があれば CSV のメモに使う）
-  - categories: 配布先の区分
-  - discounts : 割引。type は percent（%割引）/ fixed_cart（金額割引）、value は割引率(%)か金額(円)
-  - exams     : 発行できる検定。id は重ならない名前、round は回次（例 2027#01）、
-                dates は受検日（YYYY-MM-DD）、expires は有効期限日（最も早い受検日より前）
-============================================================ -->
-<script type="application/json" id="config">
-{
-  "products": [
-    {
-      "code": "SCB",
-      "label": "クラウド検定ベーシック"
-    },
-    {
-      "code": "SCA",
-      "label": "クラウド検定アドバンス"
-    },
-    {
-      "code": "SAI",
-      "label": "AI検定"
-    }
-  ],
-  "categories": [
-    {
-      "code": "biz",
-      "label": "企業"
-    },
-    {
-      "code": "ptn",
-      "label": "パートナー企業"
-    },
-    {
-      "code": "grp",
-      "label": "グループ企業"
-    },
-    {
-      "code": "usr",
-      "label": "個人"
-    },
-    {
-      "code": "edu",
-      "label": "教育機関"
-    },
-    {
-      "code": "upd",
-      "label": "アップデート"
-    }
-  ],
-  "discounts": [
-    {
-      "label": "受験料 100%割引",
-      "type": "percent",
-      "value": 100
-    },
-    {
-      "label": "受験料 20%割引",
-      "type": "percent",
-      "value": 20
-    },
-    {
-      "label": "受験料 3,000円引き",
-      "type": "fixed_cart",
-      "value": 3000
-    }
-  ],
-  "randomLength": 8,
-  "randomChars": "abcdefghjkmnpqrstuvwxyz23456789",
-  "exams": [
-    {
-      "id": "2027-01-scb",
-      "name": "クラウド検定ベーシック 2027#01",
-      "product": "SCB",
-      "dates": [
-        "2027-01-22",
-        "2027-01-23"
-      ],
-      "expires": "2027-01-16",
-      "round": "2027#01"
-    },
-    {
-      "id": "2027-01-sai",
-      "name": "AI検定 2027#01",
-      "product": "SAI",
-      "dates": [
-        "2027-01-22",
-        "2027-01-23"
-      ],
-      "expires": "2027-01-16",
-      "round": "2027#01"
-    },
-    {
-      "id": "2027-02-scb",
-      "name": "クラウド検定ベーシック 2027#02",
-      "product": "SCB",
-      "dates": [
-        "2027-03-19",
-        "2027-03-20"
-      ],
-      "expires": "2027-03-13",
-      "round": "2027#02"
-    },
-    {
-      "id": "2027-02-sai",
-      "name": "AI検定 2027#02",
-      "product": "SAI",
-      "dates": [
-        "2027-03-19",
-        "2027-03-20"
-      ],
-      "expires": "2027-03-13",
-      "round": "2027#02"
-    }
-  ]
-}
-</script>
 <script>
 "use strict";
-// 設定（検定・割引・区分）は上の <script id="config"> に JSON で書いてある。画面の「検定の設定」から直せる
-const PRISTINE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;   // 設定を書き換えたファイルを作るための元の HTML（画面を描く前に控える）
-const CONFIG = JSON.parse(document.getElementById("config").textContent);
+// 設定（検定・区分・割引）は同じ場所の config.json に書いてある。開いたときに毎回読み込む（キャッシュは使わない）
+const CONFIG_URL = "config.json";
+let CONFIG = {};
 
 /* ---------- 小物 ---------- */
 const $ = (id) => document.getElementById(id);
@@ -654,16 +536,34 @@ function normalizeDiscount(d) {
   return { label: String(d ?? ""), type: "", value: NaN };
 }
 const PCODE = (c) => String(c ?? "").toUpperCase();
-const cfg = {
-  randomLength: 8, randomChars: "abcdefghjkmnpqrstuvwxyz23456789", ...CONFIG,
-  products: (CONFIG.products || []).map(p => ({ ...p, code: PCODE(p.code) })),
-  categories: CONFIG.categories || [],
-  discounts: (CONFIG.discounts || []).map(normalizeDiscount),
-  exams: [],
-};
-let draftExams = JSON.parse(JSON.stringify(CONFIG.exams || []));   // 「検定の設定」で編集中の検定（ファイルに書くときはこれを使う）
+const cfg = { randomLength: 8, randomChars: "abcdefghjkmnpqrstuvwxyz23456789", products: [], categories: [], discounts: [], exams: [] };
+let draftExams = [];   // 「検定の設定」で編集中の検定（config.json に書き出すときはこれを使う）
 const applyExams = () => { cfg.exams = draftExams.map(e => ({ ...e, product: PCODE(e.product) })); };
-applyExams();
+function applyConfig(c) {
+  CONFIG = c;
+  Object.assign(cfg, { randomLength: 8, randomChars: "abcdefghjkmnpqrstuvwxyz23456789" }, c, {
+    products: (c.products || []).map(p => ({ ...p, code: PCODE(p.code) })),
+    categories: c.categories || [],
+    discounts: (c.discounts || []).map(normalizeDiscount),
+  });
+  draftExams = JSON.parse(JSON.stringify(c.exams || []));
+  applyExams();
+}
+// config.json を読み込む。読めない・書き間違いがあるときは、理由を日本語で返す
+async function loadConfig() {
+  if (location.protocol === "file:") throw new Error("このツールはファイルを直接開いても動きません。GitHub Pages の URL から開いてください（設定ファイル config.json を読み込むため）。");
+  let r;
+  try { r = await fetch(CONFIG_URL, { cache: "no-store" }); }
+  catch { throw new Error("設定ファイル（config.json）を読み込めませんでした。ネットワークを確認して、ページを再読み込みしてください。"); }
+  if (!r.ok) throw new Error(`設定ファイル（config.json）を読み込めませんでした（${r.status}）。docs フォルダに config.json があるか確認してください。`);
+  const text = await r.text();
+  try { return JSON.parse(text); }
+  catch (e) {
+    const pos = +((String(e.message).match(/position (\d+)/) || [])[1]);
+    const where = Number.isFinite(pos) ? `（${text.slice(0, pos).split("\n").length} 行目付近）` : "";
+    throw new Error(`設定ファイル（config.json）の書き方に誤りがあります${where}。カンマや「"」の抜け・余分がないか確認してください。「⚙ 検定の設定」タブで作った JSON を貼り付けると確実です。\n詳細：${e.message}`);
+  }
+}
 const discountOf = (label) => (cfg.discounts.find(d => d.label === label) || normalizeDiscount(label));
 const productOf = (code) => cfg.products.find(p => PCODE(p.code) === PCODE(code));
 const productLabel = (code) => (productOf(code) || {}).label || PCODE(code);
@@ -963,7 +863,7 @@ function renderExamTable() {
         `<button class="btn sm warn" data-edel="${esc(e.id)}">削除</button></td></tr>`; }).join("") + "</tbody>"
     : `<tbody><tr><td class="hint">まだ登録されていません。下の入力欄から追加してください。</td></tr></tbody>`;
   $("draftNote").className = dirty ? "msg info" : "msg";
-  $("draftNote").textContent = dirty ? "変更があります（このブラウザで開いている間だけ有効です）。全員に反映するには、下の「設定を反映したファイルをダウンロード」からファイルを置き換えてください。" : "";
+  $("draftNote").textContent = dirty ? "変更があります（このブラウザで開いている間だけ有効です）。全員に反映するには、下の「全員に反映する」の手順で config.json を更新してください。" : "";
 }
 function addDateRow(v = "") {
   const d = document.createElement("div"); d.className = "drow";
@@ -1011,15 +911,12 @@ function saveExam() {
   if (editingId) draftExams = draftExams.map(x => x.id === editingId ? e : x); else draftExams.push(e);
   dirty = true; applyExams(); renderExamOptions();
   const was = editingId; fillExamForm({}, "new");
-  showMsg("examMsg", "ok", `${was ? "変更しました" : "追加しました"}：${e.name}${warn}\n発行画面ですぐに選べます。全員に反映するには、下の「設定を反映したファイルをダウンロード」からファイルを置き換えてください。`);
+  showMsg("examMsg", "ok", `${was ? "変更しました" : "追加しました"}：${e.name}${warn}\n発行画面ですぐに選べます。全員に反映するには、下の「全員に反映する」の手順で config.json を更新してください。`);
 }
 function configJson() { return JSON.stringify({ ...CONFIG, exams: draftExams }, null, 2); }
-function downloadHtml() {
-  const json = configJson().replace(/<\//g, "<\\/");
-  const re = /(<script type="application\/json" id="config">)[\s\S]*?(<\/script>)/;
-  if (!re.test(PRISTINE)) { showMsg("exportMsg", "ng", "ファイルの中に設定の場所が見つかりませんでした。「設定（JSON）をコピー」で JSON を取り出し、docs/index.html の <script id=\"config\"> の中身を手で置き換えてください。"); return; }
-  saveFile(PRISTINE.replace(re, (m, a, b) => `${a}\n${json}\n${b}`), "index.html", "text/html;charset=utf-8");
-  showMsg("exportMsg", "ok", "設定を反映した index.html をダウンロードしました。GitHub の docs フォルダで「Add file」→「Upload files」から置き換えてください。");
+function downloadConfig() {
+  saveFile(configJson() + "\n", "config.json", "application/json;charset=utf-8");
+  showMsg("exportMsg", "ok", "config.json をダウンロードしました。GitHub の docs フォルダで「Add file」→「Upload files」から置き換えてください。");
 }
 $("eProduct").addEventListener("change", updateAuto);
 $("eRound").addEventListener("input", updateAuto);
@@ -1038,20 +935,18 @@ $("examTable").addEventListener("click", e => {
   }
 });
 $("btnExamReset").onclick = () => {
-  if (!dirty || !confirm("この画面で変えた内容を取り消して、ファイルに書かれている設定に戻しますか？")) return;
+  if (!dirty || !confirm("この画面で変えた内容を取り消して、config.json に書かれている設定に戻しますか？")) return;
   draftExams = JSON.parse(JSON.stringify(CONFIG.exams || [])); dirty = false; applyExams(); renderExamOptions(); fillExamForm({}, "new");
 };
-$("btnCopyConfig").onclick = (e) => copy(configJson(), e.target);
-$("btnDownloadHtml").onclick = downloadHtml;
+$("btnCopyConfig").onclick = (e) => { copy(configJson() + "\n", e.target); showMsg("exportMsg", "ok", "JSON をコピーしました。GitHub で docs/config.json を開き、鉛筆アイコン（Edit）→ 中身をすべて選択して貼り付け →「Commit changes」を押してください。"); };
+$("btnDownloadConfig").onclick = downloadConfig;
 window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
 });
-fillExamForm({}, "new");
 
 /* ---------- 起動 ---------- */
-$("fDiscount").innerHTML = cfg.discounts.map(d => `<option value="${esc(d.label)}">${esc(d.label)}</option>`).join("");
 $("fExam").addEventListener("change", applyExam);
 $("btnAddOrg").onclick = () => addOrgRow("", [...document.querySelectorAll(".fCategory")].pop()?.value).querySelector("input").focus();
 $("btnAdd").onclick = addToCart;
@@ -1081,9 +976,21 @@ $("cartTable").addEventListener("click", e => {
   const b = e.target.closest("[data-rm]"); if (!b) return;
   cart = cart.filter(it => it.id !== b.dataset.rm); saveCart(); renderCart();
 });
-const bad = cfg.exams.filter(e => examProblems(e).length);
-if (bad.length) showMsg("msg", "ng", "設定の検定に誤りがあるため、次の検定は選べません（「⚙ 検定の設定」タブで直せます）：\n" + bad.map(e => `・${e.name || e.id || "（名前なし）"}：${examProblems(e).join("、")}`).join("\n"));
-addOrgRow(); renderExamOptions(); renderCart(); renderResult();
+renderCart(); renderResult();
+(async function boot() {
+  try { applyConfig(await loadConfig()); }
+  catch (e) {
+    showMsg("msg", "ng", e.message);
+    $("fExam").innerHTML = `<option value="">設定を読み込めませんでした</option>`;
+    $("examHint").innerHTML = `<span class="ngtext">設定ファイル（config.json）を読み込めないため、検定を選べません。上の赤いメッセージを確認してください</span>`;
+    ["btnAdd", "btnIssue", "btnExamSave", "btnCopyConfig", "btnDownloadConfig"].forEach(id => $(id).disabled = true);
+    return;
+  }
+  $("fDiscount").innerHTML = cfg.discounts.map(d => `<option value="${esc(d.label)}">${esc(d.label)}</option>`).join("");
+  addOrgRow(); renderExamOptions(); fillExamForm({}, "new"); renderCart();
+  const bad = cfg.exams.filter(e => examProblems(e).length);
+  if (bad.length) showMsg("msg", "ng", "設定の検定に誤りがあるため、次の検定は選べません（「⚙ 検定の設定」タブで直せます）：\n" + bad.map(e => `・${e.name || e.id || "（名前なし）"}：${examProblems(e).join("、")}`).join("\n"));
+})();
 </script>
 </body>
 </html>

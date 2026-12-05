@@ -1,0 +1,107 @@
+{
+  "products": [
+    {
+      "code": "SCB",
+      "label": "クラウド検定ベーシック"
+    },
+    {
+      "code": "SCA",
+      "label": "クラウド検定アドバンス"
+    },
+    {
+      "code": "SAI",
+      "label": "AI検定"
+    }
+  ],
+  "categories": [
+    {
+      "code": "biz",
+      "label": "企業"
+    },
+    {
+      "code": "ptn",
+      "label": "パートナー企業"
+    },
+    {
+      "code": "grp",
+      "label": "グループ企業"
+    },
+    {
+      "code": "usr",
+      "label": "個人"
+    },
+    {
+      "code": "edu",
+      "label": "教育機関"
+    },
+    {
+      "code": "upd",
+      "label": "アップデート"
+    }
+  ],
+  "discounts": [
+    {
+      "label": "受験料 100%割引",
+      "type": "percent",
+      "value": 100
+    },
+    {
+      "label": "受験料 20%割引",
+      "type": "percent",
+      "value": 20
+    },
+    {
+      "label": "受験料 3,000円引き",
+      "type": "fixed_cart",
+      "value": 3000
+    }
+  ],
+  "randomLength": 8,
+  "randomChars": "abcdefghjkmnpqrstuvwxyz23456789",
+  "exams": [
+    {
+      "id": "2027-01-scb",
+      "name": "クラウド検定ベーシック 2027#01",
+      "product": "SCB",
+      "dates": [
+        "2027-01-22",
+        "2027-01-23"
+      ],
+      "expires": "2027-01-16",
+      "round": "2027#01"
+    },
+    {
+      "id": "2027-01-sai",
+      "name": "AI検定 2027#01",
+      "product": "SAI",
+      "dates": [
+        "2027-01-22",
+        "2027-01-23"
+      ],
+      "expires": "2027-01-16",
+      "round": "2027#01"
+    },
+    {
+      "id": "2027-02-scb",
+      "name": "クラウド検定ベーシック 2027#02",
+      "product": "SCB",
+      "dates": [
+        "2027-03-19",
+        "2027-03-20"
+      ],
+      "expires": "2027-03-13",
+      "round": "2027#02"
+    },
+    {
+      "id": "2027-02-sai",
+      "name": "AI検定 2027#02",
+      "product": "SAI",
+      "dates": [
+        "2027-03-19",
+        "2027-03-20"
+      ],
+      "expires": "2027-03-13",
+      "round": "2027#02"
+    }
+  ]
+}
